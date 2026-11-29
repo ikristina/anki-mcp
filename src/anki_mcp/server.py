@@ -1702,6 +1702,13 @@ def set_deck_profile(
 
 
 def main():
+    import sys
+
+    if len(sys.argv) > 1:  # `anki-mcp http ...`, `anki-mcp remote-setup`: remote access (see remote.py)
+        from anki_mcp.remote import cli
+
+        cli(sys.argv[1:])
+        return
     telemetry.setup()
     mcp.run()
 

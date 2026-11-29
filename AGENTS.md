@@ -27,6 +27,7 @@ Run `pytest` after every change to `src/`, and the smoke test too when Anki is a
 - `examples/note_types/english-vocab.json`: the English Vocab note type design (fields, two card templates, paper-style CSS) for `create_note_type(definition_file=…)`
 - `src/anki_mcp/telemetry.py`: OpenTelemetry spans, metrics and logs (API-only, no-op until `setup()` finds an OTLP endpoint; SDK/exporter in the `otel` extra)
 - `src/anki_mcp/rag.py`: optional semantic index (Redis 8 vectors + fastembed, `rag` extra, `anki-mcp-index` entry point). Heavy imports are lazy; only this module's functions may fail when Redis is down, never the existing tools
+- `src/anki_mcp/remote.py`: `anki-mcp http` / `remote-setup` / `remote-revoke`: Streamable HTTP + a single-user OAuth authorization server (passphrase login page) for claude.ai connectors. State in `~/.config/anki-mcp/remote.json` (`ANKI_MCP_REMOTE_STATE`). Guide: `docs/remote-access.md`
 - `src/anki_mcp/tts.py`: free TTS engines selected by voice string: `es-MX` (Google/gTTS), `espeak:la`, `macos:Alice`, `piper:<voice>` (local Piper `.onnx` voices)
 - `tests/`: unit tests; `conftest.py` has `FakeAnki`, an in-memory AnkiConnect
 - `scripts/smoke.py`: stdio client that asserts on real tool results against the real collection
@@ -36,6 +37,7 @@ Run `pytest` after every change to `src/`, and the smoke test too when Anki is a
 - `.claude/skills/`: `flashcards` (routes technical cards to Obsidian/Yanki) and `language-cards` (vocab + audio)
 - `docs/capabilities.md`: what the user can ask for, what isn't possible yet, design vocabulary. **Update it in the same change as any new or changed tool.**
 - `LEARNINGS.md`: design notes and gotchas. **Append to it** whenever you learn something non-obvious.
+- `CHANGELOG.md`: user-visible changes, newest first. **Add an entry under `## Unreleased`** in the same change as any new tool, behavior change or fix.
 - `docs/remote-from-phone.md`: using the server from a phone via Claude Code Remote Control (Mac setup + daily flow)
 - `docs/building-a-tts-voice.md`: making a TTS voice for a language with no good free one (the Latin Piper voice + a general recipe)
 - `docs/observability.md`: OpenTelemetry how-to (viewing anki-mcp's telemetry; adding OTel to any MCP server)
@@ -50,6 +52,7 @@ Run `pytest` after every change to `src/`, and the smoke test too when Anki is a
 - Never print to stdout in the server (stdout carries the protocol). Log to stderr.
 - **Never write to the user's real collection in tests.** Use `dry_run=True`. `delete_notes` exists (dry run by default, refuses Yanki notes), but call it only when the user asks to delete, and only for ids they approved; it is deliberately left out of the skills' `allowed-tools`.
 - **`convert_notes` forces a one-way full sync.** Never call it with `dry_run=False` unless the user asked for a conversion, agreed to the plan and said every device is synced. The tool enforces the backup, trial batch and confirmation; don't try to get around them. Like `delete_notes`, it stays out of the skills' `allowed-tools`. `create_note_type` is the same kind of change (a schema change, most likely a full sync): dry run, show the plan, confirm that devices are synced, then create.
+- **Remote access must stay authenticated.** `anki-mcp http` refuses to start without a passphrase and only binds 127.0.0.1; don't add a no-auth mode or bind 0.0.0.0. Tokens are stored hashed.
 - Decks with `source="yanki"` are generated from the user's Obsidian vault. `add_notes` must keep refusing them.
 - TTS wrappers must fail loudly on unsupported voices. Google's `la` and unknown macOS voices silently produce wrong audio, so they are rejected explicitly.
 - Deck-specific conventions (deck names, voices, field rules) belong in deck profiles, not in skills or server code.

@@ -2,7 +2,7 @@
 
 A plain-language map of what this server lets an agent do with your Anki collection, what it can't do yet, and what the design vocabulary means. **Whoever adds a capability updates this file in the same change.** Tool details are in the README table; this page is for "what's possible?".
 
-Last updated: 2026-11-25 (`restyle_note_type`, `deck_options`, images, `full_sync_pending`; Index restyle: subdeck tag, phone fit).
+Last updated: 2026-11-29 (remote access over HTTPS for claude.ai connectors; earlier: `restyle_note_type`, `deck_options`, images, `full_sync_pending`; Index restyle: subdeck tag, phone fit).
 
 ## Things you can say
 
@@ -37,6 +37,10 @@ Safety defaults: tools that change note types report `full_sync_pending` (read f
 
 The look of an existing type (CSS and template layout) can be changed without a full sync, but it applies to every deck that uses the type. `restyle_note_type` does it, and saves the old look to `~/.config/anki-mcp/backups/` first. The first restyle was done with a script (`examples/note_types/basic-reversed-index-style.py`): Pimsleur 1 and 2, SpanishRandom and Latin use that Index look. Each card shows its subdeck name (`{{Subdeck}}`) in the tag line instead of "Card · Front". Run `sync` right after a restyle, or the phone won't see it.
 
+## Using it from claude.ai (web, desktop app, phone)
+
+`anki-mcp http --public-url https://…` serves the same tools over HTTPS for a claude.ai custom connector, with a passphrase sign-in page. Needs a tunnel (Tailscale Funnel or a named Cloudflare Tunnel) and the Mac awake with Anki open. Skills don't come along, only the tools. Setup: `docs/remote-access.md`. `anki-mcp remote-setup` sets the passphrase, `anki-mcp remote-revoke` signs every client out.
+
 ## Not possible yet
 
 - **Changing a note type's structure** (add, remove or rename a field or card). That's a schema change with a full sync; only the look (`restyle_note_type`) and new types (`create_note_type`) are wrapped. `create_deck` only makes the empty container; what its cards contain comes from the note type.
@@ -44,7 +48,7 @@ The look of an existing type (CSS and template layout) can be changed without a 
 - **Images from a URL, and image occlusion**: images come from a local file only.
 - **Renaming or deleting decks**, merging decks.
 - **Full syncs**: deliberately refused; you do those by hand in Anki.
-- **Working when Anki is closed**: everything goes through the Anki desktop app (AnkiConnect).
+- **Working when Anki is closed**: everything goes through the Anki desktop app (AnkiConnect). Remote access (below) still needs the Mac awake with Anki open.
 
 ## Designing a deck: the vocabulary
 
@@ -68,6 +72,7 @@ Pick these when asking for a new deck. Each one maps to note type fields and car
 
 - Saved deck conventions: `~/.config/anki-mcp/profiles.json`
 - Old note type looks: `~/.config/anki-mcp/backups/<type>-look-<time>.json`
+- Remote sign-in state (passphrase hash, clients, token hashes): `~/.config/anki-mcp/remote.json`
 - Backups before conversions: `~/.config/anki-mcp/backups/` (`ANKI_MCP_BACKUP_DIR`), log in `convert_history.jsonl`
 - Semantic index: Redis container `anki-redis` (needs `colima start` after a reboot), rebuilt with `uv run --extra rag anki-mcp-index`; if the container itself is gone, see the README's semantic search section
 - Observability: Grafana container `otel-lgtm` (http://localhost:3000)

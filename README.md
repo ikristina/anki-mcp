@@ -130,6 +130,18 @@ args = ["--from", "git+https://github.com/ikristina/anki-mcp", "anki-mcp"]
 
 The tools work the same everywhere. The **skills** (`.claude/skills/`) are Claude Code's format; with other agents, copy the relevant `SKILL.md` body into that agent's rules/instructions file. Deck-specific conventions live in deck profiles (below), not in the skills, so the skills work with any collection.
 
+### claude.ai web, desktop and mobile apps (remote)
+
+claude.ai custom connectors need a remote HTTPS server with OAuth. `anki-mcp http` provides one: the same tools over Streamable HTTP with a single-user passphrase sign-in, reached through a tunnel to your Mac (Anki must be open). Short version:
+
+```bash
+uv run anki-mcp remote-setup                                   # prints a passphrase
+tailscale funnel --bg 8848                                     # or a named Cloudflare Tunnel
+uv run anki-mcp http --public-url https://<machine>.<tailnet>.ts.net
+```
+
+Then claude.ai → Settings → Connectors → Add custom connector → `https://<machine>.<tailnet>.ts.net/mcp`. Full guide and security notes: [docs/remote-access.md](docs/remote-access.md).
+
 ### Optional
 
 - `ANKI_CONNECT_URL`, if AnkiConnect isn't on `http://127.0.0.1:8765` (`claude mcp add anki -e ANKI_CONNECT_URL=http://... -- ...`).

@@ -1,0 +1,80 @@
+# Changelog
+
+Notable changes to anki-mcp, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). There are no releases yet (the package version is still 0.1.0), so entries are grouped by date.
+
+## Unreleased
+
+### Added
+- **Remote access for claude.ai** (web, desktop and mobile apps): `anki-mcp http --public-url https://…` serves the same tools over Streamable HTTP. A built-in single-user OAuth sign-in comes with it: dynamic client registration, PKCE, a passphrase login page, 1-hour access tokens and 90-day rotating refresh tokens, stored only as hashes. `anki-mcp remote-setup` sets the passphrase, and `anki-mcp remote-revoke` signs every client out. Reached through Tailscale Funnel or a named Cloudflare Tunnel. Guide: [docs/remote-access.md](docs/remote-access.md).
+- `CHANGELOG.md`.
+
+### Fixed
+- The login page's Content-Security-Policy blocked the redirect back to claude.ai after the passphrase was accepted, so the retry showed "sign-in link expired". `form-action` now allows the client's callback origin.
+
+## 2026-11-25
+
+### Changed
+- Index card style: each card shows its subdeck name, and it fits on phones (no sideways scrolling, card no longer sits too low). The back repeats the front, so nothing jumps when the answer is revealed.
+
+## 2026-11-23
+
+### Added
+- `find_similar_notes`: search the collection by meaning, using an optional semantic index (Redis vectors and fastembed, `anki-mcp-index`).
+- `add_notes` warns about near-duplicates, both the same word (apart from article, case or accents) and similar meaning. Deck profiles can limit the check to the deck itself with `similar_scope: "deck"`.
+- `move_cards` and `convert_notes`: change a note's type with a field mapping. Every conversion takes a backup, runs a trial batch and asks for confirmation first.
+- `create_note_type` (from a definition file, such as `examples/note_types/english-vocab.json`) and `suspend_cards`.
+- Index style script for restyling an existing note type (`examples/note_types/basic-reversed-index-style.py`).
+- `docs/capabilities.md`: what you can ask for and what isn't possible yet.
+
+### Changed
+- `sync` reports honestly that it only *requests* a sync, and explains the full-sync dialog.
+
+## 2026-11-16
+
+### Added
+- `delete_notes`: delete notes by explicit id. Dry run by default, and it refuses Yanki notes.
+
+## 2026-10-22
+
+### Added
+- TTS: `edge:<voice>` engine (Microsoft neural voices through edge-tts), and `random:<voice>,<voice>`, which picks one voice per note.
+
+## 2026-10-07
+
+### Added
+- `export_deck`: write a deck, with its subdecks and media, to an `.apkg`.
+
+## 2026-10-06
+
+### Added
+- `create_deck`: create an empty deck and its parents, and warn about similar existing names.
+
+## 2026-10-01 – 2026-10-02
+
+### Added
+- `add_audio`: `replace=True` and per-note `texts`, to re-voice a deck.
+- `scripts/example_audio.py`: tap-to-play audio for example sentences.
+
+## 2026-09-30
+
+### Added
+- TTS: `piper:<voice>` engine (local neural voices), used for Latin.
+- Agent evals: a `claude -p` suite against FakeAnki and an Obsidian stub ([docs/evals.md](docs/evals.md)).
+- Guide to building a TTS voice ([docs/building-a-tts-voice.md](docs/building-a-tts-voice.md)).
+
+### Changed
+- `add_notes` takes an omitted note type and tags from the deck profile, and rejects unknown keys with a message saying how to fix them.
+- A parent deck made only of Yanki subdecks counts as `yanki`.
+- The `flashcards` skill writes Yanki cards through `obsidian_create_note`.
+
+## 2026-09-27 – 2026-09-29
+
+### Added
+- First release of the MCP server over AnkiConnect: `list_decks`, `search_notes`, `get_notes`, `get_weak_cards`, `add_notes` with generated audio.
+- `describe_deck`, with fuzzy deck-name suggestions.
+- `add_audio`, with `cloze_only` for voicing only the cloze word.
+- `list_note_types`, plus `update_notes` and `get_notes(raw=True)` for tidying notes added on the phone.
+- Deck profiles: saved per-deck conventions (`get_deck_profile` / `set_deck_profile`).
+- `sync` tool and the phone / Remote Control guide.
+- OpenTelemetry traces, metrics and logs.
+- Unit tests with a fake AnkiConnect, and CI. MIT license, AGENTS.md.
