@@ -23,6 +23,7 @@ rag = ["fastembed>=0.5", "redis>=5"]
 dev = [
     "opentelemetry-exporter-otlp-proto-http>=1.28",
     "opentelemetry-sdk>=1.28",
+    "numpy>=1.26",
     "pytest>=8",
 ]
 
