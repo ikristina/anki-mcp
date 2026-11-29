@@ -5,6 +5,7 @@ Notable changes to anki-mcp, newest first. The format follows [Keep a Changelog]
 ## Unreleased
 
 ### Added
+- **Anki opens itself**: when AnkiConnect can't be reached on macOS, the server runs `open -g -a Anki` (in the background), waits up to 60 s for AnkiConnect and retries the call. Turn it off with `ANKI_MCP_AUTOLAUNCH=0`; `ANKI_MCP_ANKI_APP` names a different app. It never relaunches more than once in 2 minutes.
 - **Remote access for claude.ai** (web, desktop and mobile apps): `anki-mcp http --public-url https://…` serves the same tools over Streamable HTTP. A built-in single-user OAuth sign-in comes with it: dynamic client registration, PKCE, a passphrase login page, 1-hour access tokens and 90-day rotating refresh tokens, stored only as hashes. `anki-mcp remote-setup` sets the passphrase, and `anki-mcp remote-revoke` signs every client out. Reached through Tailscale Funnel or a named Cloudflare Tunnel. Guide: [docs/remote-access.md](docs/remote-access.md).
 - `CHANGELOG.md`.
 

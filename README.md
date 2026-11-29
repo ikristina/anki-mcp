@@ -144,6 +144,7 @@ Then claude.ai → Settings → Connectors → Add custom connector → `https:/
 
 ### Optional
 
+- `ANKI_MCP_AUTOLAUNCH=0` stops the server from opening Anki (`open -g -a Anki`, macOS only) when AnkiConnect is unreachable; `ANKI_MCP_ANKI_APP` names the app if it isn't `Anki`.
 - `ANKI_CONNECT_URL`, if AnkiConnect isn't on `http://127.0.0.1:8765` (`claude mcp add anki -e ANKI_CONNECT_URL=http://... -- ...`).
 - `ANKI_MCP_BACKUP_DIR` (default `~/.config/anki-mcp/backups`) and `ANKI_MCP_HISTORY` (default `~/.config/anki-mcp/convert_history.jsonl`): where `convert_notes` writes its pre-conversion backups and its log.
 - `ANKI_MCP_EXPORT_DIR`: the folder `export_deck` uses when no path is given (default `~/Desktop`), e.g. a synced Google Drive or Dropbox folder.

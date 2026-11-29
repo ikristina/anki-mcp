@@ -68,6 +68,8 @@ Two different operations with very different risk:
 - **Authentication is mandatory**: this server can read and write the collection. Use OAuth, which Claude's custom connectors expect, or at least a bearer token for personal use.
 - Run on my Mac and reach it through Tailscale or a Cloudflare Tunnel. This teaches remote MCP with zero sync risk. Limitation: it only works while the Mac and Anki are running.
 
+**Done (2026-11-29): Anki opens itself.** When AnkiConnect is unreachable on macOS, `client.invoke` runs `open -g -a Anki`, waits up to 60 s and retries; at most one launch per 2 minutes. So the remote setup only needs the Mac awake.
+
 ## Phase 5: Offline queue
 
 - When AnkiConnect is unreachable, `add_notes` stores the validated notes (and generated audio) in a queue instead of failing.
@@ -88,6 +90,16 @@ Two different operations with very different risk:
 - Credentials: log in once and store the **sync key** in the host's secret store, not `ANKIWEB_PASSWORD`.
 - Linux-compatible audio: eSpeak via apt, and `ffmpeg` instead of macOS `afconvert`. `macos:*` voices are unavailable there.
 - Dockerfile and a deployment guide (Fly.io / Railway / VPS).
+
+## Phase 6b: Multi-tenant hosted server (goal, after Phase 6)
+
+Let other people use one hosted server with **their own** AnkiWeb account. Only possible on the Phase 6 backend (no AnkiConnect, no Mac). Needs:
+- **Real identities** instead of the single passphrase: per-user sign-in (an external identity provider such as GitHub/Google via OAuth, or email magic links), and the OAuth `subject` carried into every tool call.
+- **Per-user isolation**: a separate collection copy, media folder, deck profiles and audio cache per user, keyed by subject; no shared module-level state in the server (today `profiles.py` and `remote.py` assume one user).
+- **AnkiWeb credentials per user**: store only the sync key, encrypted at rest (KMS or a key from the host's secret store), never the password; let users disconnect and delete their data.
+- **Limits and abuse controls**: per-user rate limits and quotas (TTS calls, storage, sync frequency), since AnkiWeb may throttle or block a server syncing many accounts.
+- **Legal/ToS**: AnkiWeb's terms for third-party clients acting for other people; a privacy policy, since note contents pass through the server and the model.
+- **Linux-only TTS** (no `macos:` voices), and an audit log of writes per user.
 
 ## Phase 7: Evals and tests (continuous, start now)
 

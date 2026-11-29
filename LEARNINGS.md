@@ -263,3 +263,8 @@ What building the suite taught (details and numbers in `docs/evals.md`):
 - `streamable_http_app(host="127.0.0.1")` turns on DNS-rebinding protection with only localhost allowed, so behind a tunnel every request got 421 "Invalid Host header". Pass `TransportSecuritySettings` with the public host in `allowed_hosts`.
 - The SDK's `/revoke` requires a `client_secret` form field even for public clients (`token_endpoint_auth_method: none`); an empty string works.
 - Without `validate_token_resource` set, `AuthSettings` warns (it becomes True by default in 3.0). We set False: we issue every token ourselves, and clients may omit the RFC 8707 `resource` parameter.
+
+## Opening Anki automatically (2026-11-29)
+- `open -g -a Anki` starts Anki without taking focus; works from a launchd GUI agent (gui/<uid> domain). AnkiConnect then needs a few seconds; poll `version`.
+- If Anki shows the profile picker or an update notice, AnkiConnect never comes up, so the wait has a deadline and a cooldown (no relaunch loop).
+- Tests set `ANKI_MCP_AUTOLAUNCH=0` in an autouse fixture: the old "unreachable Anki" test would otherwise open the real Anki on a Mac.

@@ -17,6 +17,12 @@ from anki_mcp import rag, server
 from anki_mcp.client import AnkiError
 from anki_mcp.tts import audio_stem
 
+
+@pytest.fixture(autouse=True)
+def _never_open_anki(monkeypatch):
+    """Tests must never launch the real Anki app (client.invoke opens it when AnkiConnect is down)."""
+    monkeypatch.setenv("ANKI_MCP_AUTOLAUNCH", "0")
+
 MODELS = {
     "Basic": ["Front", "Back"],
     "Basic (and reversed card)": ["Front", "Back", "Audio"],

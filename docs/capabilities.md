@@ -39,7 +39,7 @@ The look of an existing type (CSS and template layout) can be changed without a 
 
 ## Using it from claude.ai (web, desktop app, phone)
 
-`anki-mcp http --public-url https://…` serves the same tools over HTTPS for a claude.ai custom connector, with a passphrase sign-in page. Needs a tunnel (Tailscale Funnel or a named Cloudflare Tunnel) and the Mac awake with Anki open. Skills don't come along, only the tools. Setup: `docs/remote-access.md`. `anki-mcp remote-setup` sets the passphrase, `anki-mcp remote-revoke` signs every client out.
+`anki-mcp http --public-url https://…` serves the same tools over HTTPS for a claude.ai custom connector, with a passphrase sign-in page. Needs a tunnel (Tailscale Funnel or a named Cloudflare Tunnel) and the Mac awake; Anki is opened automatically if it's closed. Skills don't come along, only the tools. Setup: `docs/remote-access.md`. `anki-mcp remote-setup` sets the passphrase, `anki-mcp remote-revoke` signs every client out.
 
 ## Not possible yet
 
@@ -48,7 +48,7 @@ The look of an existing type (CSS and template layout) can be changed without a 
 - **Images from a URL, and image occlusion**: images come from a local file only.
 - **Renaming or deleting decks**, merging decks.
 - **Full syncs**: deliberately refused; you do those by hand in Anki.
-- **Working when Anki is closed**: everything goes through the Anki desktop app (AnkiConnect). Remote access (below) still needs the Mac awake with Anki open.
+- **Working when the Mac is off or asleep**: everything goes through the Anki desktop app (AnkiConnect). If Anki is merely closed, the server opens it in the background and retries (macOS; `ANKI_MCP_AUTOLAUNCH=0` turns that off). It can't get past Anki's profile picker or an update dialog. Desktop-free use is Phase 6 in ROADMAP.md.
 
 ## Designing a deck: the vocabulary
 

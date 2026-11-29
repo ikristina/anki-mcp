@@ -39,6 +39,60 @@ def test_unreachable_anki_says_what_to_do(monkeypatch):
         client.invoke("version")
 
 
+class _FakeLaunch:
+    """Anki that is down until `open -a Anki` runs, then answers after `up_after` polls (None: never)."""
+
+    def __init__(self, monkeypatch, up_after=1):
+        self.opened, self.polls, self.up_after, self.calls = [], 0, up_after, []
+        monkeypatch.setenv("ANKI_MCP_AUTOLAUNCH", "1")
+        monkeypatch.setattr(client.sys, "platform", "darwin")
+        monkeypatch.setattr(client, "_last_launch", 0.0)
+        monkeypatch.setattr(client.time, "sleep", lambda s: None)
+        monkeypatch.setattr(client.subprocess, "run", lambda cmd, **kw: self.opened.append(cmd))
+        monkeypatch.setattr(client, "_post", self.post)
+
+    def post(self, action, params, timeout):
+        self.calls.append(action)
+        if self.opened:
+            self.polls += 1
+            if self.up_after is not None and self.polls >= self.up_after:
+                return {"result": "ok", "error": None}
+        raise client.urllib.error.URLError(ConnectionRefusedError(61, "Connection refused"))
+
+
+def test_closed_anki_is_opened_in_the_background_and_the_call_retried(monkeypatch):
+    fake = _FakeLaunch(monkeypatch, up_after=3)
+    assert client.invoke("deckNames") == "ok"
+    assert fake.opened == [["open", "-g", "-a", "Anki"]]
+    assert fake.calls[0] == "deckNames" and fake.calls[-1] == "deckNames"
+
+
+def test_anki_that_never_comes_up_gives_a_clear_error_and_no_relaunch_loop(monkeypatch):
+    fake = _FakeLaunch(monkeypatch, up_after=None)
+    monkeypatch.setattr(client, "LAUNCH_WAIT", 0.01)
+    with pytest.raises(AnkiError, match="opened but AnkiConnect didn't answer.*profile picker"):
+        client.invoke("deckNames")
+    with pytest.raises(AnkiError, match="opened moments ago"):
+        client.invoke("deckNames")
+    assert len(fake.opened) == 1
+
+
+def test_no_autolaunch_when_off_or_remote(monkeypatch):
+    fake = _FakeLaunch(monkeypatch)
+    monkeypatch.setenv("ANKI_MCP_AUTOLAUNCH", "0")
+    with pytest.raises(AnkiError, match="open Anki"):
+        client.invoke("deckNames")
+    monkeypatch.setenv("ANKI_MCP_AUTOLAUNCH", "1")
+    monkeypatch.setattr(client, "ANKI_URL", "http://192.168.1.5:8765")
+    with pytest.raises(AnkiError, match="open Anki"):
+        client.invoke("deckNames")
+    monkeypatch.setattr(client, "ANKI_URL", "http://127.0.0.1:8765")
+    monkeypatch.setattr(client.sys, "platform", "linux")
+    with pytest.raises(AnkiError, match="open Anki"):
+        client.invoke("deckNames")
+    assert fake.opened == []
+
+
 def test_slow_anki_says_to_check_for_a_dialog(monkeypatch):
     def hang(req, timeout):
         raise TimeoutError("timed out")
