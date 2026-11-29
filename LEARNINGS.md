@@ -268,3 +268,5 @@ What building the suite taught (details and numbers in `docs/evals.md`):
 - `open -g -a Anki` starts Anki without taking focus; works from a launchd GUI agent (gui/<uid> domain). AnkiConnect then needs a few seconds; poll `version`.
 - If Anki shows the profile picker or an update notice, AnkiConnect never comes up, so the wait has a deadline and a cooldown (no relaunch loop).
 - Tests set `ANKI_MCP_AUTOLAUNCH=0` in an autouse fixture: the old "unreachable Anki" test would otherwise open the real Anki on a Mac.
+- `time.monotonic()` counts from boot (on Linux and macOS), so "last launched at 0.0" means "launched just now" on a machine that booted under 2 minutes ago. A fresh GitHub runner is exactly that, so the cooldown blocked the first launch there (and would right after a Mac reboot). Use `None` for "never"; the tests fake a clock that starts 5 s after boot so the Mac reproduces CI.
+- CI runs a plain `uv sync` (no extras): anything a test imports must be in the `dev` group, not only in an extra. `numpy` came only through `rag` and broke CI collection from 2026-11-24 to 2026-11-29.

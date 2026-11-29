@@ -10,6 +10,7 @@ Notable changes to anki-mcp, newest first. The format follows [Keep a Changelog]
 - `CHANGELOG.md`.
 
 ### Fixed
+- Anki wasn't opened automatically during the first 2 minutes after the computer started: the "opened moments ago" guard compared against boot time instead of "never opened".
 - The login page's Content-Security-Policy blocked the redirect back to claude.ai after the passphrase was accepted, so the retry showed "sign-in link expired". `form-action` now allows the client's callback origin.
 
 ## 2026-11-25

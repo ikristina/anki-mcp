@@ -46,7 +46,9 @@ class _FakeLaunch:
         self.opened, self.polls, self.up_after, self.calls = [], 0, up_after, []
         monkeypatch.setenv("ANKI_MCP_AUTOLAUNCH", "1")
         monkeypatch.setattr(client.sys, "platform", "darwin")
-        monkeypatch.setattr(client, "_last_launch", 0.0)
+        monkeypatch.setattr(client, "_last_launch", None)
+        clock = iter(range(5, 10**6))  # monotonic() counts from boot: a machine up 5 s, like a fresh CI runner; 1 s per read
+        monkeypatch.setattr(client.time, "monotonic", lambda: float(next(clock)))
         monkeypatch.setattr(client.time, "sleep", lambda s: None)
         monkeypatch.setattr(client.subprocess, "run", lambda cmd, **kw: self.opened.append(cmd))
         monkeypatch.setattr(client, "_post", self.post)

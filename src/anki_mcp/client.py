@@ -19,7 +19,7 @@ ANKI_URL = os.environ.get("ANKI_CONNECT_URL", "http://127.0.0.1:8765")
 LAUNCH_WAIT = 60  # seconds to wait for AnkiConnect after opening Anki
 LAUNCH_COOLDOWN = 120  # don't reopen Anki again within this window if the last attempt didn't bring it up
 _launch_lock = threading.Lock()
-_last_launch = 0.0
+_last_launch: float | None = None  # monotonic() counts from boot, so 0.0 would mean "just launched" on a fresh machine
 
 
 class AnkiError(ToolError):
@@ -50,7 +50,7 @@ def _launch_anki() -> str | None:
             return None  # another call already brought it up
         except (urllib.error.URLError, TimeoutError, ConnectionError):
             pass
-        if time.monotonic() - _last_launch < LAUNCH_COOLDOWN:
+        if _last_launch is not None and time.monotonic() - _last_launch < LAUNCH_COOLDOWN:
             return "it was opened moments ago and AnkiConnect still isn't answering"
         _last_launch = time.monotonic()
         app = os.environ.get("ANKI_MCP_ANKI_APP", "Anki")
