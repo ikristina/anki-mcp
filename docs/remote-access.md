@@ -91,7 +91,39 @@ uv run anki-mcp http --public-url https://<machine>.<tailnet>.ts.net
 
 `--public-url` (or `ANKI_MCP_PUBLIC_URL`) must be exactly the address the tunnel exposes, with no path; the MCP endpoint is `<public-url>/mcp`. `--port` (or `ANKI_MCP_PORT`) defaults to 8848. Check it with `curl <public-url>/health`.
 
-To keep it running across logins, wrap that command in a launchd agent (`~/Library/LaunchAgents/`) with `KeepAlive`, using the absolute path to `uv`.
+To keep it running across logins, wrap that command in a launchd agent, using absolute paths (launchd doesn't read your shell's PATH). Save as `~/Library/LaunchAgents/com.anki-mcp.remote.plist`:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>com.anki-mcp.remote</string>
+  <key>ProgramArguments</key><array>
+    <string>/Users/you/.local/bin/uv</string><string>--directory</string><string>/Users/you/anki-mcp</string>
+    <string>run</string><string>anki-mcp</string><string>http</string>
+    <string>--public-url</string><string>https://machine.tailnet.ts.net</string>
+  </array>
+  <key>EnvironmentVariables</key><dict>
+    <!-- so piper, espeak-ng and ffmpeg are found -->
+    <key>PATH</key><string>/Users/you/.local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>10</integer>
+  <key>StandardOutPath</key><string>/Users/you/Library/Logs/anki-mcp-remote.log</string>
+  <key>StandardErrorPath</key><string>/Users/you/Library/Logs/anki-mcp-remote.log</string>
+</dict></plist>
+```
+
+Add any env vars your stdio setup uses (`ANKI_MCP_EXPORT_DIR`, `OTEL_EXPORTER_OTLP_ENDPOINT`, …) to `EnvironmentVariables`, and `--extra rag`/`--extra otel` after `run` if you use them.
+
+```bash
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.anki-mcp.remote.plist   # start now and at every login
+launchctl kickstart -k gui/$(id -u)/com.anki-mcp.remote                             # restart (after pulling code changes)
+launchctl bootout gui/$(id -u)/com.anki-mcp.remote                                  # stop and unload
+```
+
+The server doesn't reload code on its own: after changing `src/`, run the `kickstart -k` line.
 
 ## 4. Add the connector
 

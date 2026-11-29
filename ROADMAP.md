@@ -62,7 +62,7 @@ Two different operations with very different risk:
 
 **Stopgap, done:** the `sync` tool plus Claude Code Remote Control already give phone access with the Mac running, with no transport or auth work. See [docs/remote-from-phone.md](docs/remote-from-phone.md).
 
-**Status (2026-11-29): working.** Connected as a claude.ai custom connector through Tailscale Funnel. `anki-mcp http` (src/anki_mcp/remote.py) serves Streamable HTTP with a built-in single-user OAuth server (dynamic client registration, PKCE, passphrase login page, rotating refresh tokens, hashed token store). Next: a launchd agent so it starts at login. Guide: [docs/remote-access.md](docs/remote-access.md).
+**Status (2026-11-29): working.** Connected as a claude.ai custom connector through Tailscale Funnel. `anki-mcp http` (src/anki_mcp/remote.py) serves Streamable HTTP with a built-in single-user OAuth server (dynamic client registration, PKCE, passphrase login page, rotating refresh tokens, hashed token store). Runs at login via a launchd agent (template in the guide). Guide: [docs/remote-access.md](docs/remote-access.md).
 
 - Add the **Streamable HTTP** transport. (The old SSE transport is deprecated in the MCP spec, so don't build it.)
 - **Authentication is mandatory**: this server can read and write the collection. Use OAuth, which Claude's custom connectors expect, or at least a bearer token for personal use.
