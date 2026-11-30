@@ -11,6 +11,8 @@ Guiding rules for every phase:
 
 ## Phase 1: Deck discovery (`describe_deck`)
 
+**Status: done** (`describe_deck`; `language-cards` reads it plus the deck profile instead of hardcoding decks).
+
 **Problem:** the skills hardcode my decks, note types, field names and voices. Nobody else can use them, and they go stale when my collection changes.
 
 **Tool:** `describe_deck(deck)` works out the format from the data (read-only):
@@ -71,6 +73,8 @@ Two different operations with very different risk:
 **Done (2026-11-29): Anki opens itself.** When AnkiConnect is unreachable on macOS, `client.invoke` runs `open -g -a Anki`, waits up to 60 s and retries; at most one launch per 2 minutes. So the remote setup only needs the Mac awake.
 
 ## Phase 5: Offline queue
+
+**Status (2026-11-30): done**, as an automatic flush in `add_notes` (no `flush_queue` tool). Notes are queued as given and checked on flush, and audio is made then too: checking needs Anki, and stored audio would only bloat the file. Limit: the queue lives on the Mac, so it covers "Anki stuck or busy", not "Mac asleep".
 
 - When AnkiConnect is unreachable, `add_notes` stores the validated notes (and generated audio) in a queue instead of failing.
 - On the next call with Anki reachable (or via `flush_queue`), apply them and report the result.

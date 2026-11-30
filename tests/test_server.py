@@ -862,3 +862,26 @@ def test_update_notes_appends_an_image_once(anki, tmp_path):
     update_notes([upd], dry_run=False)
     assert "<img src=" in anki.notes[nid]["fields"]["Back"] and len(anki.media) == 1
     assert update_notes([upd])["results"][0]["status"] == "unchanged"
+
+
+# --- offline queue -----------------------------------------------------------------------------------------------
+
+def test_add_notes_queues_while_anki_is_unreachable_and_flushes_on_next_call(anki):
+    from anki_mcp import offline
+    before = len(anki.notes)
+    anki.offline = True
+    with pytest.raises(AnkiError, match="Cannot reach"):  # a dry run can't validate offline, so it isn't queued
+        add_notes([NoteInput(**SPANISH, fields={"Word": "el gato"})], dry_run=True)
+    r = add_notes([NoteInput(**SPANISH, fields={"Word": "el gato", "Meaning": "cat"}, audio=AudioSpec(field="Audio", voice="es-MX")),
+                   NoteInput(deck="Spansh", fields={"Front": "typo deck", "Back": "x"})])
+    assert r["summary"]["queued"] == 2 and "NOT in Anki" in r["queued"] and len(offline.load()) == 1
+
+    anki.offline = False
+    r = add_notes([NoteInput(**SPANISH, fields={"Word": "el pájaro", "Meaning": "bird"})])
+    assert statuses(r) == ["added"]
+    [batch] = r["queue"]
+    assert [x["status"] for x in batch["results"]] == ["added", "error"]
+    assert batch["results"][1]["note"]["fields"] == {"Front": "typo deck", "Back": "x"}  # returned in full, not lost
+    assert len(anki.notes) == before + 2 and offline.load() == []
+    gato = next(n for n in anki.notes.values() if n["fields"].get("Word") == "el gato")
+    assert "[sound:" in gato["fields"]["Audio"]  # audio made at flush time

@@ -27,6 +27,10 @@ class AnkiError(ToolError):
     any other exception type is reduced to a generic 'Error executing tool' in MCP SDK 2.x."""
 
 
+class AnkiUnreachable(AnkiError):
+    """AnkiConnect didn't answer (not running, stuck on a dialog, timed out). add_notes queues notes on this."""
+
+
 def autolaunch_enabled() -> bool:
     """Open Anki when it isn't running: macOS, AnkiConnect on this machine, and not turned off."""
     if os.environ.get("ANKI_MCP_AUTOLAUNCH", "1").lower() in ("0", "false", "no", "off"):
@@ -79,18 +83,18 @@ def invoke(action: str, timeout: float = 30, **params):
                     raise
                 why = _launch_anki()
                 if why:
-                    raise AnkiError(
+                    raise AnkiUnreachable(
                         f"Cannot reach AnkiConnect at {ANKI_URL}: Anki wasn't running, and {why}. It may be showing "
                         "the profile picker, an update notice or another dialog: ask the user to check the Anki window."
                     ) from e
                 body = _post(action, params, timeout)
         except TimeoutError as e:
-            raise AnkiError(
+            raise AnkiUnreachable(
                 f"AnkiConnect did not answer '{action}' within {timeout:g}s. Anki is busy or showing a dialog "
                 "(AnkiConnect waits for it to close): ask the user to check the Anki window."
             ) from e
         except urllib.error.URLError as e:
-            raise AnkiError(
+            raise AnkiUnreachable(
                 f"Cannot reach AnkiConnect at {ANKI_URL} ({e.reason}). "
                 "Anki is probably not running: ask the user to open Anki (with the AnkiConnect add-on) and retry."
             ) from e

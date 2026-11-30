@@ -270,3 +270,10 @@ What building the suite taught (details and numbers in `docs/evals.md`):
 - Tests set `ANKI_MCP_AUTOLAUNCH=0` in an autouse fixture: the old "unreachable Anki" test would otherwise open the real Anki on a Mac.
 - `time.monotonic()` counts from boot (on Linux and macOS), so "last launched at 0.0" means "launched just now" on a machine that booted under 2 minutes ago. A fresh GitHub runner is exactly that, so the cooldown blocked the first launch there (and would right after a Mac reboot). Use `None` for "never"; the tests fake a clock that starts 5 s after boot so the Mac reproduces CI.
 - CI runs a plain `uv sync` (no extras): anything a test imports must be in the `dev` group, not only in an extra. `numpy` came only through `rag` and broke CI collection from 2026-11-24 to 2026-11-29.
+
+## Offline queue (Phase 5, 2026-11-30)
+
+- `add_notes` probes with `version` before writing and queues only when that probe fails. Queueing on any unreachable error would be unsafe: when `addNotes` times out, AnkiConnect may still apply it once Anki's dialog closes, so a queued copy would be added twice.
+- With auto-launch, the queue only fills when Anki is stuck (profile picker, update dialog, busy) or not on macOS. When the Mac is asleep the server is unreachable too, so a queue on the Mac can't help; only Phase 6 (or a queue on the client side) covers that.
+- The queue file is shared by the stdio and HTTP servers, which can run at the same time: `fcntl.flock` around read-modify-write, and each batch is dropped from the file right after it's tried, so a failure halfway through keeps the rest.
+- The eval fake server needs its own `ANKI_MCP_QUEUE`, or an eval run's `add_notes` would flush the user's real queue into FakeAnki and delete it.

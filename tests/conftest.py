@@ -14,7 +14,7 @@ import zipfile
 import pytest
 
 from anki_mcp import rag, server
-from anki_mcp.client import AnkiError
+from anki_mcp.client import AnkiError, AnkiUnreachable
 from anki_mcp.tts import audio_stem
 
 
@@ -57,6 +57,7 @@ class FakeAnki:
         self.media: dict[str, str] = {}
         self.calls: list[str] = []
         self.fail_convert_ids: set[int] = set()
+        self.offline = False  # True: every call fails like a closed Anki (add_notes then queues)
         self.sync_error: str | None = None  # e.g. "Sync status 2 not one of [0, 1]", as real AnkiConnect words it
         self._next_id = 1000
         self._clock = 1_700_000_000  # note modified times: every add or field/tag change bumps it
@@ -135,11 +136,16 @@ class FakeAnki:
     # --- AnkiConnect actions -------------------------------------------------------------------------------------
     def __call__(self, action, **p):
         self.calls.append(action)
+        if self.offline:
+            raise AnkiUnreachable("Cannot reach AnkiConnect at http://127.0.0.1:8765 (Connection refused).")
         p.pop("timeout", None)  # client option, not an AnkiConnect param
         handler = getattr(self, "a_" + action, None)
         if handler is None:
             raise AssertionError(f"FakeAnki doesn't implement action {action!r}")
         return handler(**p)
+
+    def a_version(self):
+        return 6
 
     def a_deckNames(self):
         return list(self.decks)
@@ -331,6 +337,7 @@ def anki(monkeypatch, tmp_path):
     fake = FakeAnki()
     # Never read or write the user's real ~/.config/anki-mcp/profiles.json.
     monkeypatch.setenv("ANKI_MCP_PROFILES", str(tmp_path / "profiles.json"))
+    monkeypatch.setenv("ANKI_MCP_QUEUE", str(tmp_path / "queue.json"))
     monkeypatch.setenv("ANKI_MCP_HISTORY", str(tmp_path / "convert_history.jsonl"))
     monkeypatch.setenv("ANKI_MCP_BACKUP_DIR", str(tmp_path / "backups"))
     monkeypatch.setenv("ANKI_MCP_COLLECTION", str(tmp_path / "no-collection.anki2"))  # full_sync_pending -> None unless a test makes one

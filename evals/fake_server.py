@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 profiles = Path(tempfile.mkdtemp(prefix="anki-mcp-eval-")) / "profiles.json"
 shutil.copy(ROOT / "evals" / "profiles.json", profiles)
 os.environ["ANKI_MCP_PROFILES"] = str(profiles)
+os.environ["ANKI_MCP_QUEUE"] = str(profiles.parent / "queue.json")  # a flush must never pull the user's real queue into the fake
 sys.path.insert(0, str(ROOT / "tests"))
 
 from conftest import FakeAnki  # noqa: E402

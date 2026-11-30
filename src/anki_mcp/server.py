@@ -25,10 +25,10 @@ from typing import Annotated, Literal
 
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
-from anki_mcp import profiles, telemetry
-from anki_mcp.client import AnkiError, invoke
+from anki_mcp import offline, profiles, telemetry
+from anki_mcp.client import AnkiError, AnkiUnreachable, invoke
 from anki_mcp.profiles import DeckProfile
 from anki_mcp.telemetry import log, notes_written
 from anki_mcp.tts import audio_stem, synthesize, validate_voice
@@ -615,28 +615,8 @@ def _similar_warnings(addable, notes, field_cache) -> tuple[dict[int, list[dict]
     return {i: hits[:3] for i, hits in found.items()}, skipped
 
 
-@mcp.tool(annotations=ToolAnnotations(destructive_hint=False, idempotent_hint=False, open_world_hint=True))
-def add_notes(
-    notes: Annotated[list[NoteInput], Field(min_length=1, max_length=50)],
-    dry_run: Annotated[bool, Field(description="Validate only; add nothing. Use to preview a batch.")] = False,
-    allow_duplicates: bool = False,
-) -> dict:
-    """Add one or more notes. Every note gets tagged 'mcp-added' so the user can review them in Anki.
-
-    Only for decks with source='anki' (see list_decks); Yanki decks are rejected.
-    Each note is validated first (deck exists, note type exists, field names match, not a duplicate
-    of an existing first field in the same deck). Invalid notes are reported and skipped;
-    valid ones are still added. Prefer one batched call over many single-note calls.
-    Set `audio` on a note to generate pronunciation (needs internet; skipped in dry_run), `image` to attach a local picture.
-    Unknown keys in a note or its audio (e.g. 'text_field', 'notetype') are rejected, not ignored.
-    An omitted note_type comes from the deck profile (else 'Basic'); one that differs from the profile's gets a warning.
-    Omitted tags come from the deck profile too.
-    A note that Anki accepts can still carry `similar`: existing notes (any deck, or only the target deck when its
-    profile has similar_scope='deck') with the same word apart from
-    article, case or accents ('cumbre' vs 'la cumbre') or a similar meaning, per the semantic index when it is set up
-    (`similar_check` says if that part was skipped). Warnings only, never a block: show them to the user, who
-    decides. `allow_duplicates=True` skips this check.
-    """
+def _add_notes(notes: list[NoteInput], dry_run: bool, allow_duplicates: bool) -> dict:
+    """add_notes without the offline queue: validate, then add what is valid."""
     decks = set(invoke("deckNames"))
     yanki = _yanki_counts()
     own = _own_card_counts(_with_subdecks({n.deck for n in notes} & decks, decks))
@@ -743,6 +723,69 @@ def add_notes(
     out = {"dry_run": dry_run, "summary": summary, "results": results}
     if similar_skipped:
         out["similar_check"] = similar_skipped
+    return out
+
+
+def _flush_queue() -> list[dict]:
+    """Add the batches queued while Anki was unreachable. A batch leaves the queue once it has been tried, so a failure
+    halfway keeps the rest; a note that fails is returned in full, so the user can fix and re-add it."""
+    with offline.locked():
+        batches = offline.load()
+        done = []
+        for k, b in enumerate(batches):
+            try:
+                r = _add_notes([NoteInput.model_validate(n) for n in b["notes"]], False, b["allow_duplicates"])
+            except ValidationError as e:  # a server upgrade changed NoteInput: report the notes instead of blocking add_notes
+                r = {"summary": {"added": 0, "valid": 0, "error": len(b["notes"])},
+                     "results": [{"index": i, "status": "error", "error": f"Queued note no longer valid: {e.errors()[0]['msg']}"} for i in range(len(b["notes"]))]}
+            for res in r["results"]:
+                if res["status"] == "error":
+                    res["note"] = b["notes"][res["index"]]
+            done.append({"queued_at": b["queued_at"], "summary": r["summary"], "results": r["results"]})
+            offline.save(batches[k + 1:])
+        return done
+
+
+@mcp.tool(annotations=ToolAnnotations(destructive_hint=False, idempotent_hint=False, open_world_hint=True))
+def add_notes(
+    notes: Annotated[list[NoteInput], Field(min_length=1, max_length=50)],
+    dry_run: Annotated[bool, Field(description="Validate only; add nothing. Use to preview a batch.")] = False,
+    allow_duplicates: bool = False,
+) -> dict:
+    """Add one or more notes. Every note gets tagged 'mcp-added' so the user can review them in Anki.
+
+    Only for decks with source='anki' (see list_decks); Yanki decks are rejected.
+    Each note is validated first (deck exists, note type exists, field names match, not a duplicate
+    of an existing first field in the same deck). Invalid notes are reported and skipped;
+    valid ones are still added. Prefer one batched call over many single-note calls.
+    Set `audio` on a note to generate pronunciation (needs internet; skipped in dry_run), `image` to attach a local picture.
+    Unknown keys in a note or its audio (e.g. 'text_field', 'notetype') are rejected, not ignored.
+    An omitted note_type comes from the deck profile (else 'Basic'); one that differs from the profile's gets a warning.
+    Omitted tags come from the deck profile too.
+    A note that Anki accepts can still carry `similar`: existing notes (any deck, or only the target deck when its
+    profile has similar_scope='deck') with the same word apart from
+    article, case or accents ('cumbre' vs 'la cumbre') or a similar meaning, per the semantic index when it is set up
+    (`similar_check` says if that part was skipped). Warnings only, never a block: show them to the user, who
+    decides. `allow_duplicates=True` skips this check.
+    Offline queue: when Anki can't be reached (and dry_run is False), the notes are saved unchecked with status
+    'queued' instead of failing. The next add_notes call that reaches Anki adds them first and reports them under
+    `queue`; a queued note that fails then comes back in full in its result's `note`, so show it to the user.
+    """
+    if dry_run:
+        return _add_notes(notes, True, allow_duplicates)
+    try:
+        invoke("version")  # probe before writing anything: after a timed-out write, Anki may still apply it later
+    except AnkiUnreachable as e:
+        waiting = offline.push([n.model_dump(exclude_none=True) for n in notes], allow_duplicates)
+        return {"dry_run": False, "summary": {"added": 0, "valid": 0, "error": 0, "queued": len(notes)},
+                "results": [{"index": i, "status": "queued"} for i in range(len(notes))],
+                "queued": f"{e} So these notes are NOT in Anki yet and were not checked: they wait in the offline queue "
+                          f"({waiting} notes in all) and the next add_notes call that reaches Anki adds them, with audio. "
+                          "Tell the user."}
+    flushed = _flush_queue()
+    out = _add_notes(notes, False, allow_duplicates)
+    if flushed:
+        out["queue"] = flushed
     return out
 
 
