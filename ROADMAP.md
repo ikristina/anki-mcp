@@ -82,7 +82,7 @@ Two different operations with very different risk:
 
 ## Phase 6: Headless AnkiWeb backend (desktop-free)
 
-**Phase 6.0, feasibility spike (one day), before any design work:** research done 2026-11-30, see [docs/phase-6-spike.md](docs/phase-6-spike.md). It found that AnkiWeb's terms allow only the official apps. The maintainer chose to try it with a throwaway account. The hands-on spike passed the same day with the official `anki` package: login, collection and media sync, a review round trip via ankiweb.net, and full-sync detection. Technically a go; not built yet.
+**Phase 6.0, feasibility spike (one day), before any design work:** research done 2026-11-30, see [docs/phase-6-spike.md](docs/phase-6-spike.md). It found that AnkiWeb's terms allow only the official apps. The maintainer chose to try it with a throwaway account. The hands-on spike passed the same day with the official `anki` package: login, collection and media sync, a review round trip via ankiweb.net, and full-sync detection. Technically a go. **Phase 6.1 built 2026-11-30**: `ANKI_BACKEND=ankiweb` (`src/anki_mcp/headless.py`) with reads, `add_notes`, `create_deck`, `sync` and `anki-mcp ankiweb-setup`; checked live against the throwaway account. Next: 6.2 (edits: `update_notes`, `add_audio`, `move_cards`, `suspend_cards`, `deck_options`, note types), 6.3 (Docker, Linux TTS, hosting guide).
 - Try [`fastanki`](https://github.com/AnswerDotAI/fastanki) with a **throwaway AnkiWeb account**: log in, download, add one note with an audio file, sync, confirm on AnkiMobile/AnkiDroid that the card and the audio arrived.
 - Check its maturity, media-sync support, and AnkiWeb's terms for unofficial clients.
 - Go/no-go. If no-go, Phases 4–5 remain the mobile story.

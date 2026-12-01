@@ -2,13 +2,14 @@
 
 A plain-language map of what this server lets an agent do with your Anki collection, what it can't do yet, and what the design vocabulary means. **Whoever adds a capability updates this file in the same change.** Tool details are in the README table; this page is for "what's possible?".
 
-Last updated: 2026-11-30 (offline queue for `add_notes`; earlier: remote access over HTTPS for claude.ai connectors; `restyle_note_type`, `deck_options`, images, `full_sync_pending`; Index restyle: subdeck tag, phone fit).
+Last updated: 2026-11-30 (headless AnkiWeb backend, Phase 6.1; offline queue for `add_notes`; earlier: remote access over HTTPS for claude.ai connectors; `restyle_note_type`, `deck_options`, images, `full_sync_pending`; Index restyle: subdeck tag, phone fit).
 
 ## Things you can say
 
 | You say | What happens | Tools |
 |---|---|---|
 | "Add these Spanish words/sentences" (or paste a screenshot) | Cards with audio go into the right deck, following that deck's saved conventions; near-duplicates are flagged | `add_notes`, `get_deck_profile`, `find_similar_notes` |
+| "Add these words" with the Mac asleep or no desktop Anki at all | `ANKI_BACKEND=ankiweb`: the server keeps its own copy of the collection and syncs it with AnkiWeb (setup: `anki-mcp ankiweb-setup`). Reads, adding notes with audio, creating decks and sync work; edits, moves, note types and deck options don't yet (Phase 6.2) | all read tools, `add_notes`, `create_deck`, `sync` |
 | "Add these words" while Anki can't be reached | The notes wait in an offline queue (`~/.config/anki-mcp/queue.json`) and the next add that reaches Anki adds them first, with audio; any that fail then come back in full | `add_notes` |
 | "Do I already have something like X?" | Search by meaning ("consensus", "cat" finds *el gato*) or by exact Anki search | `find_similar_notes`, `search_notes` |
 | "What am I forgetting most?" | Your most-lapsed cards, optionally per deck | `get_weak_cards` |
@@ -49,7 +50,7 @@ The look of an existing type (CSS and template layout) can be changed without a 
 - **Images from a URL, and image occlusion**: images come from a local file only.
 - **Renaming or deleting decks**, merging decks.
 - **Full syncs**: deliberately refused; you do those by hand in Anki.
-- **Working when the Mac is off or asleep**: everything goes through the Anki desktop app (AnkiConnect). If Anki is merely closed, the server opens it in the background and retries (macOS; `ANKI_MCP_AUTOLAUNCH=0` turns that off). It can't get past Anki's profile picker or an update dialog; new notes then wait in the offline queue, but other tools fail. The queue lives on the Mac too, so it doesn't help while the Mac is asleep. Desktop-free use is Phase 6 in ROADMAP.md.
+- **Working when the Mac is off or asleep**: everything goes through the Anki desktop app (AnkiConnect). If Anki is merely closed, the server opens it in the background and retries (macOS; `ANKI_MCP_AUTOLAUNCH=0` turns that off). It can't get past Anki's profile picker or an update dialog; new notes then wait in the offline queue, but other tools fail. The queue lives on the Mac too, so it doesn't help while the Mac is asleep. Desktop-free use: the headless backend (`ANKI_BACKEND=ankiweb`, above) covers reads and adding notes; the rest is Phase 6.2 in ROADMAP.md.
 
 ## Designing a deck: the vocabulary
 

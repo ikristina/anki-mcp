@@ -293,3 +293,12 @@ What building the suite taught (details and numbers in `docs/evals.md`):
 - Anki's sync resolves two edits of the same note by modification time, **for the whole note**: a desktop Front edit was silently lost to a later server Back edit. No conflict prompt. A headless backend must sync immediately before and after every edit of an existing note; adding notes is safe.
 - A second desktop Anki profile (File → Switch Profile) signed in to the test account is a safe stand-in for a phone. While it's open, AnkiConnect serves that profile.
 
+## Headless backend (Phase 6.1, 2026-11-30)
+
+- The backend is a second `invoke`: it answers AnkiConnect action names with AnkiConnect's result shapes, so no tool changed. FakeAnki is the shape contract; AnkiConnect's own `legacy.py` (in the add-on folder) is the reference when FakeAnki is vague.
+- `duplicateScope: "deck"` isn't `note.fields_check()` (that checks the whole collection). Combine it with a `dupe:<notetype id>,<first field>` search limited to the deck, built with `col.build_search_string(SearchNode(dupe=...), SearchNode(deck=...))` for the escaping. The `dupe:` match is case-sensitive, like Anki's.
+- `col.create_backup` fails with "No such file or directory" if the backup folder doesn't exist yet.
+- `col.media.write_data` returns the stored name, which differs from the one asked for when a file with that name and other content exists. Use the returned name in `[sound:…]`.
+- The background media upload dies with the process, so the backend waits (up to 60 s) for `media_sync_status().active` to clear at exit.
+- `uv sync` without extras uninstalls them from the venv (it removed the `rag` packages here). Use `uv sync --all-extras` locally.
+- The semantic index (`rag`) still holds the desktop collection's notes, so with the headless backend `add_notes`'s similarity warnings point at desktop note ids. Harmless while both are the same collection.

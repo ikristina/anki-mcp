@@ -28,6 +28,7 @@ Run `pytest` after every change to `src/`, and the smoke test too when Anki is a
 - `src/anki_mcp/telemetry.py`: OpenTelemetry spans, metrics and logs (API-only, no-op until `setup()` finds an OTLP endpoint; SDK/exporter in the `otel` extra)
 - `src/anki_mcp/rag.py`: optional semantic index (Redis 8 vectors + fastembed, `rag` extra, `anki-mcp-index` entry point). Heavy imports are lazy; only this module's functions may fail when Redis is down, never the existing tools
 - `src/anki_mcp/remote.py`: `anki-mcp http` / `remote-setup` / `remote-revoke`: Streamable HTTP + a single-user OAuth authorization server (passphrase login page) for claude.ai connectors. State in `~/.config/anki-mcp/remote.json` (`ANKI_MCP_REMOTE_STATE`). Guide: `docs/remote-access.md`
+- `src/anki_mcp/headless.py`: Phase 6 backend, `ANKI_BACKEND=ankiweb`: answers AnkiConnect actions from its own collection copy (`ANKI_MCP_HEADLESS_DIR`) on the official `anki` package (`headless` extra), synced with AnkiWeb; `anki-mcp ankiweb-setup` logs in. Supported actions are in its `_ACTIONS`; never accepts a full sync
 - `src/anki_mcp/tts.py`: free TTS engines selected by voice string: `es-MX` (Google/gTTS), `espeak:la`, `macos:Alice`, `piper:<voice>` (local Piper `.onnx` voices)
 - `tests/`: unit tests; `conftest.py` has `FakeAnki`, an in-memory AnkiConnect
 - `scripts/smoke.py`: stdio client that asserts on real tool results against the real collection

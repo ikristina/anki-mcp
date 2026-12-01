@@ -1536,6 +1536,9 @@ def sync() -> dict:
     report that dialog, tell them to press Cancel and to choose nothing until they've checked both devices. Older builds
     raise an error with the reason instead. When the collection's schema changed since the last sync (a note type was
     created or converted), it refuses before asking, because that sync can only be a full one.
+
+    With the headless backend (no desktop app) it syncs the server's own copy directly and waits for it; a full sync
+    is never started there either, and the error says so.
     """
     if _full_sync_pending():
         raise AnkiError("Not synced: the note types changed since the last sync, so AnkiWeb needs a one-way full sync and a "
@@ -1555,6 +1558,9 @@ def sync() -> dict:
             ) from e
         raise
     log.info("sync requested")
+    if os.environ.get("ANKI_BACKEND") == "ankiweb":
+        return {"synced": True, "note": "Synced with AnkiWeb (headless backend). Audio uploads in the background for up to a "
+                "minute; then the user should sync their phone."}
     return {"synced": True, "note": "Sync requested: Anki accepted it, but this does not confirm it finished. If Anki shows an "
             "Upload/Download dialog, the user must press Cancel and choose nothing (see the tool description). Media transfers in "
             "the background; wait about a minute, then sync the phone."}
@@ -1753,6 +1759,11 @@ def set_deck_profile(
 def main():
     import sys
 
+    if sys.argv[1:2] == ["ankiweb-setup"]:  # headless backend login (see headless.py)
+        from anki_mcp.headless import cli as headless_cli
+
+        headless_cli(sys.argv[1:])
+        return
     if len(sys.argv) > 1:  # `anki-mcp http ...`, `anki-mcp remote-setup`: remote access (see remote.py)
         from anki_mcp.remote import cli
 

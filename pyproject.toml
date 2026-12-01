@@ -19,12 +19,16 @@ otel = [
 
 rag = ["fastembed>=0.5", "redis>=5"]
 
+# Phase 6: the official Anki library, for ANKI_BACKEND=ankiweb (no desktop app). Pinned: it is Anki's internal API.
+headless = ["anki==26.9.4"]
+
 [dependency-groups]
 dev = [
     "opentelemetry-exporter-otlp-proto-http>=1.28",
     "opentelemetry-sdk>=1.28",
     "numpy>=1.26",
     "pytest>=8",
+    "anki==26.9.4",
 ]
 
 [build-system]

@@ -75,6 +75,10 @@ def _launch_anki() -> str | None:
 
 def invoke(action: str, timeout: float = 30, **params):
     with operation(f"ankiconnect {action}", ankiconnect_duration, {"anki.action": action}, SpanKind.CLIENT):
+        if os.environ.get("ANKI_BACKEND") == "ankiweb":  # Phase 6: own collection copy, synced with AnkiWeb
+            from anki_mcp import headless
+
+            return headless.invoke(action, **params)
         try:
             try:
                 body = _post(action, params, timeout)
