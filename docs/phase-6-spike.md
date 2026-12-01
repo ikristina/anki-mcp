@@ -79,6 +79,9 @@ collection. The checks were done on ankiweb.net instead.
 | ankiweb.net: card there, audio plays, review "Good" | ✅ (checked by the user) |
 | Sync back | ✅ review arrived: `revlog` 0 → 1 |
 | Local schema change (field added to Basic) | ✅ `sync_status` → `FULL_SYNC` before syncing; `sync_collection` → `FULL_SYNC`, not accepted |
+| Second device: a second desktop Anki profile signed in to the throwaway account (a stand-in for the phone: same sync protocol) | ✅ the server's card and audio arrived |
+| Both sides edit the same note: the desktop changes Front (not synced), then the server changes Back and syncs, then the desktop syncs | ⚠️ the newer edit wins **for the whole note**: the desktop's Front edit was silently lost on both sides, with no conflict prompt or full sync |
+| Linux: `python:3.12-slim-bookworm` (Debian 12, glibc 2.36, aarch64) in Docker | ✅ `anki` installs without Qt; create, add, search and `create_backup` (writes a `.colpkg`) all work. x86_64 not run |
 
 No warning, throttling or `server_message` from AnkiWeb in any call.
 
@@ -89,11 +92,15 @@ Gotchas:
 - `required` stays `NO_CHANGES` even when the sync pulled changes (the review arrived on a `NO_CHANGES` sync). It
   means "no full sync needed", not "nothing changed".
 
+What the conflict result means for Phase 6: it is plain Anki behaviour (the phone and desktop already work this way
+with each other), so new notes are safe. Tools that **edit** existing notes (`update_notes`, `add_audio`, tidying phone
+notes, `convert_notes`) must sync right before and right after each write. Even then, an edit made on the phone
+offline and synced later, after the server's write, is lost.
+
 **Not settled by this spike:**
-- how long the sync key lasts, and whether it survives a password change;
+- how long the sync key lasts, and whether it survives a password change (re-run `pull` after a week);
 - whether AnkiWeb keeps tolerating a headless client over weeks;
-- what a phone sees after the server writes (not tested, to keep the phone on the real account);
-- whether the `anki` wheel imports on a Linux server image.
+- the real phone apps (a second desktop profile stood in for them).
 
 **Verdict: technically a go.** The official package syncs collection and media, reports full syncs without
 accepting them, and needed no workaround beyond the endpoint handling above. Whether to build Phase 6 now is the

@@ -290,4 +290,6 @@ What building the suite taught (details and numbers in `docs/evals.md`):
 - `SyncOutput.required == NO_CHANGES` means "no full sync needed", not "nothing changed": a review made on ankiweb.net arrived on a `NO_CHANGES` sync.
 - A fresh account's first sync with any content is `FULL_UPLOAD`. Accept it once, explicitly; every later sync is normal.
 - Never sign a phone in to a test account to check results: switching accounts forces a one-way full sync of the phone's collection. ankiweb.net (study in the browser, audio plays there) checks the card, the media and a review just as well.
+- Anki's sync resolves two edits of the same note by modification time, **for the whole note**: a desktop Front edit was silently lost to a later server Back edit. No conflict prompt. A headless backend must sync immediately before and after every edit of an existing note; adding notes is safe.
+- A second desktop Anki profile (File → Switch Profile) signed in to the test account is a safe stand-in for a phone. While it's open, AnkiConnect serves that profile.
 
