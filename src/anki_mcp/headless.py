@@ -1,12 +1,14 @@
 """Headless backend (Phase 6): the server's own copy of the collection, synced with AnkiWeb by the official `anki`
 package, so no desktop Anki is needed. Selected by ANKI_BACKEND=ankiweb.
 
-`invoke` answers AnkiConnect actions with AnkiConnect's result shapes, so server.py doesn't change. Only reads, adding
-notes, creating decks and sync are here (Phase 6.1); other actions raise AnkiError.
+`invoke` answers AnkiConnect actions with AnkiConnect's result shapes, so server.py doesn't change. Not here:
+creating or converting note types (both force a one-way full sync) and exports; those raise AnkiError.
 
 Sync policy: sync before a read when the last sync is over READ_STALE old, before a write when over WRITE_STALE, and
-right after every write. A full sync is never accepted: writes stop until the user resolves it in an official app.
-A backup (Anki's own, rate-limited and pruned by Anki) is made before writes.
+SYNC_DELAY after the last write of a burst (and at exit). Anki merges edits per note by modification time, so syncing
+close to an edit keeps a phone's edit from being lost. A full sync is never accepted: writes stop until the user runs
+`anki-mcp ankiweb-download` (or resolves it in an official app). A backup (Anki's own, rate-limited and pruned by
+Anki) is made before writes.
 """
 
 import atexit
@@ -26,12 +28,16 @@ log = logging.getLogger("anki_mcp.headless")
 
 READ_STALE = 300
 WRITE_STALE = 10
-WRITES = {"addNotes", "createDeck"}
+SYNC_DELAY = 3
+WRITES = {"addNotes", "createDeck", "storeMediaFile", "updateNoteFields", "addTags", "removeTags", "deleteNotes",
+          "changeDeck", "suspend", "unsuspend", "saveDeckConfig", "updateModelTemplates", "updateModelStyling"}
 _lock = threading.RLock()
 _col = None
 _auth = None
 _last_sync: float | None = None  # monotonic() counts from boot, so 0.0 could look recent
 _full_sync: str | None = None  # why AnkiWeb wants a full sync, from the last sync attempt
+_dirty = False  # written since the last successful sync
+_timer: threading.Timer | None = None
 
 
 def data_dir() -> Path:
@@ -90,7 +96,7 @@ def _sync(strict: bool = False) -> str:
     """Normal sync with AnkiWeb (media too, in the background). Never a full sync. Returns what happened.
 
     With strict=False (automatic syncs), failures are logged and the local copy is used; the next call retries."""
-    global _last_sync, _full_sync
+    global _last_sync, _full_sync, _dirty
     from anki.sync_pb2 import SyncCollectionResponse as R
 
     col, auth = _open(), _load_auth()
@@ -111,22 +117,32 @@ def _sync(strict: bool = False) -> str:
             R.FULL_DOWNLOAD: "this copy is empty or reset"}.get(out.required)
     _full_sync = full
     if full:
-        msg = (f"AnkiWeb needs a one-way full sync ({full}), which overwrites one side, so it was not done. Ask the user "
-               "to open Anki on the phone or computer, sync there and choose which side to keep; then sync here again. "
-               "Writes stay blocked until then.")
+        msg = (f"AnkiWeb needs a one-way full sync ({full}), which overwrites one side, so it was not done. Writes stay "
+               "blocked. To keep AnkiWeb's version (the usual case), the user runs `anki-mcp ankiweb-download` in a terminal "
+               "with this server stopped; it backs up this copy first and discards its unsynced changes.")
         if strict:
             raise AnkiError(msg)
         log.warning(msg)
         return "full sync needed"
-    _last_sync = time.monotonic()
+    _last_sync, _dirty = time.monotonic(), False
     return "synced"
+
+
+def _flush():
+    with _lock:
+        if _col is not None and _dirty:
+            _sync()
 
 
 def _close():
     global _col
     with _lock:
+        if _timer:
+            _timer.cancel()
         if _col is None:
             return
+        if _dirty:
+            _sync()
         deadline = time.monotonic() + 60
         while _col.media_sync_status().active and time.monotonic() < deadline:  # let audio finish uploading
             time.sleep(1)
@@ -137,8 +153,8 @@ def _close():
 def invoke(action: str, **params):
     handler = _ACTIONS.get(action)
     if handler is None:
-        raise AnkiError(f"'{action}' isn't supported with ANKI_BACKEND=ankiweb yet: the headless backend only reads, "
-                        "adds notes, creates decks and syncs (editing comes in Phase 6.2). Use desktop Anki for this.")
+        raise AnkiError(f"'{action}' isn't supported with ANKI_BACKEND=ankiweb: creating or converting note types "
+                        "(they force a one-way full sync) and exporting decks still need desktop Anki.")
     with _lock:
         col = _open()
         write = action in WRITES
@@ -146,10 +162,14 @@ def invoke(action: str, **params):
             _sync()
         if write:
             if _full_sync:
-                raise AnkiError(f"Not written: AnkiWeb needs a one-way full sync ({_full_sync}). Ask the user to sync in "
-                                "an official Anki app and choose which side to keep, then call sync here.")
+                raise AnkiError(f"Not written: AnkiWeb needs a one-way full sync ({_full_sync}). To keep AnkiWeb's "
+                                "version, the user runs `anki-mcp ankiweb-download` in a terminal with this server stopped "
+                                "(it backs up this copy first); then retry.")
             (backups := data_dir() / "backups").mkdir(exist_ok=True)
-            col.create_backup(backup_folder=str(backups), force=False, wait_for_completion=False)
+            # Anki's own rate limit (30 min) applies, except before a deletion: then a fresh, finished backup, so every
+            # deletion can be restored (the user's decision, 2026-12-01)
+            delete = action == "deleteNotes"
+            col.create_backup(backup_folder=str(backups), force=delete, wait_for_completion=delete)
         try:
             result = handler(col, **params)
         except AnkiError:
@@ -157,8 +177,19 @@ def invoke(action: str, **params):
         except Exception as e:  # anki's own errors: same wording as client.invoke, so server-side checks still match
             raise AnkiError(f"AnkiConnect error on '{action}': {e}") from e
         if write:
-            _sync()
+            _later()
         return result
+
+
+def _later():
+    """Sync SYNC_DELAY after the last write of a burst: one sync per update_notes batch, not one per note."""
+    global _dirty, _timer
+    _dirty = True
+    if _timer:
+        _timer.cancel()
+    _timer = threading.Timer(SYNC_DELAY, _flush)
+    _timer.daemon = True
+    _timer.start()
 
 
 # --- actions, in AnkiConnect's result shapes (tests/conftest.py FakeAnki is the contract) ---
@@ -288,6 +319,49 @@ def _add_notes(col, notes):
     return ids
 
 
+def _store_media(col, filename, data):
+    col.media.trash_files([filename])  # like AnkiConnect's deleteExisting: keep the name the caller puts in [sound:]
+    return col.media.write_data(filename, base64.b64decode(data))
+
+
+def _update_fields(col, note):
+    n = col.get_note(note["id"])
+    for k, v in note["fields"].items():
+        n[k] = v
+    col.update_note(n)
+
+
+def _deck_config(col, deck):
+    did = col.decks.id_for_name(deck)
+    if did is None:
+        return False
+    d = col.decks.get(did)
+    return d if d.get("dyn") else col.decks.config_dict_for_deck_id(did)  # a filtered deck has no preset
+
+
+def _multi(col, actions):
+    if any(a["action"] in WRITES or a["action"] not in _ACTIONS for a in actions):
+        raise ValueError("multi only runs supported read actions here")
+    return [_ACTIONS[a["action"]](col, **a.get("params", {})) for a in actions]
+
+
+def _update_templates(col, model):
+    m = _model(col, model["name"])
+    by_name = {t["name"]: t for t in m["tmpls"]}
+    for name, sides in model["templates"].items():
+        if name not in by_name:
+            raise ValueError(f"template was not found: {name}")
+        by_name[name]["qfmt"] = sides.get("Front", by_name[name]["qfmt"])
+        by_name[name]["afmt"] = sides.get("Back", by_name[name]["afmt"])
+    col.models.update_dict(m)
+
+
+def _update_styling(col, model):
+    m = _model(col, model["name"])
+    m["css"] = model["css"]
+    col.models.update_dict(m)
+
+
 def _sync_action(col):
     _sync(strict=True)
     return None
@@ -313,14 +387,30 @@ _ACTIONS = {
     "addNotes": _add_notes,
     "createDeck": lambda col, deck: col.decks.id(deck, create=True),
     "sync": _sync_action,
+    "storeMediaFile": _store_media,
+    "updateNoteFields": lambda col, note: _update_fields(col, note),
+    "addTags": lambda col, notes, tags: col.tags.bulk_add(notes, tags) and None,
+    "removeTags": lambda col, notes, tags: col.tags.bulk_remove(notes, tags) and None,
+    "deleteNotes": lambda col, notes: col.remove_notes(notes) and None,
+    "changeDeck": lambda col, cards, deck: col.set_deck(cards, col.decks.id(deck, create=True)) and None,
+    "cardsToNotes": lambda col, cards: sorted({col.get_card(c).nid for c in cards}),
+    "suspend": lambda col, cards: bool(col.sched.suspend_cards(cards)) or True,
+    "unsuspend": lambda col, cards: bool(col.sched.unsuspend_cards(cards)) or True,
+    "getDeckConfig": _deck_config,
+    "saveDeckConfig": lambda col, config: col.decks.update_config(config) or True,
+    "multi": _multi,
+    "updateModelTemplates": _update_templates,
+    "updateModelStyling": _update_styling,
 }
 
 
 # --- `anki-mcp ankiweb-setup`: log in once and download the collection ---
 
 def cli(args: list[str]):
-    if args != ["ankiweb-setup"]:
-        sys.exit("usage: anki-mcp ankiweb-setup")
+    if args not in (["ankiweb-setup"], ["ankiweb-download"]):
+        sys.exit("usage: anki-mcp ankiweb-setup | ankiweb-download")
+    if args == ["ankiweb-download"]:
+        return _download_cli()
     from anki.sync_pb2 import SyncCollectionResponse as R
 
     if not sys.stdin.isatty():
@@ -352,5 +442,30 @@ def cli(args: list[str]):
         while col.media_sync_status().active:
             time.sleep(2)
         print(f"Done: {len(col.find_notes(''))} notes in {path}. Start the server with ANKI_BACKEND=ankiweb.")
+    finally:
+        col.close()
+
+
+def _download_cli():
+    """Replace this copy with AnkiWeb's (after a full-sync stop). Backs up first; unsynced local changes are lost."""
+    path = data_dir() / "collection.anki2"
+    if not path.exists():
+        sys.exit("No headless collection yet: run `anki-mcp ankiweb-setup`.")
+    col = _collection_class()(str(path))  # fails with "collection is locked"-style errors while the server runs
+    try:
+        auth = _load_auth()
+        if not sys.stdin.isatty() or input(f"Replace {path} with AnkiWeb's collection? Changes made here and not "
+                                        "synced are lost (a backup is made first). Type yes: ").strip() != "yes":
+            sys.exit("Nothing changed (run it in a terminal and type yes).")
+        (backups := data_dir() / "backups").mkdir(exist_ok=True)
+        col.create_backup(backup_folder=str(backups), force=True, wait_for_completion=True)
+        print(f"Backup in {backups}. Downloading...")
+        col.close_for_full_sync()
+        col.full_upload_or_download(auth=auth, server_usn=None, upload=False)
+        col.reopen(after_full_sync=True)
+        col.sync_media(auth)
+        while col.media_sync_status().active:
+            time.sleep(2)
+        print(f"Done: {len(col.find_notes(''))} notes. Restart the server.")
     finally:
         col.close()

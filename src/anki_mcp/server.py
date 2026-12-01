@@ -994,6 +994,8 @@ def delete_notes(
     Only on the user's explicit request, and only the ids they approved. Dry run by default: list the notes (deck, fields)
     to the user, then call again with dry_run=False. Refused per note: Yanki notes (the next Yanki sync would recreate
     them; delete the markdown in the Obsidian vault instead) and unknown ids. Sync afterwards so the phone drops them too.
+    With the headless backend (ANKI_BACKEND=ankiweb), a full backup is taken right before the deletion, which syncs to
+    AnkiWeb within seconds; say so when reporting.
     """
     found = {n["noteId"]: n for n in invoke("notesInfo", notes=note_ids) if n.get("noteId")}
     decks = _decks_for_notes(list(found.values()))
@@ -1031,6 +1033,10 @@ _FULL_SYNC_REASONS = {
 def _collection_file() -> Path:
     if env := os.environ.get("ANKI_MCP_COLLECTION"):
         return Path(env).expanduser()
+    if os.environ.get("ANKI_BACKEND") == "ankiweb":
+        from anki_mcp.headless import data_dir
+
+        return data_dir() / "collection.anki2"
     return Path.home() / "Library" / "Application Support" / "Anki2" / invoke("getActiveProfile") / "collection.anki2"
 
 
@@ -1759,7 +1765,7 @@ def set_deck_profile(
 def main():
     import sys
 
-    if sys.argv[1:2] == ["ankiweb-setup"]:  # headless backend login (see headless.py)
+    if sys.argv[1:2] in (["ankiweb-setup"], ["ankiweb-download"]):  # headless backend (see headless.py)
         from anki_mcp.headless import cli as headless_cli
 
         headless_cli(sys.argv[1:])

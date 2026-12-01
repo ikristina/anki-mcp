@@ -11,7 +11,9 @@ from anki.collection import Collection  # noqa: E402
 
 from anki_mcp import headless  # noqa: E402
 from anki_mcp.client import AnkiError  # noqa: E402
-from anki_mcp.server import NoteInput, add_notes, create_deck, describe_deck, list_decks, search_notes, sync  # noqa: E402
+from anki_mcp.server import (LookEdit, NoteInput, NoteUpdate, add_notes, create_deck, deck_options, delete_notes,  # noqa: E402
+                             describe_deck, get_notes, list_decks, move_cards, restyle_note_type, search_notes,
+                             suspend_cards, sync, update_notes)
 
 
 @pytest.fixture
@@ -25,6 +27,7 @@ def col(monkeypatch, tmp_path):
     n = seed.new_note(seed.models.by_name("Basic"))
     n["Front"], n["Back"] = "hola", "hello"
     seed.add_note(n, seed.decks.id("Spanish"))
+    seed.db.execute("update col set ls = scm")  # as after ankiweb-setup's download: no full sync pending
     seed.close()
 
     syncs = []
@@ -55,6 +58,7 @@ def test_add_notes_checks_duplicates_adds_and_syncs_after(col):
     assert [r["status"] for r in out["results"]] == ["error", "added"]
     assert "duplicate" in out["results"][0]["error"]
     assert [n["fields"]["Front"] for n in search_notes("adiós")["notes"]] == ["adiós"]
+    headless._flush()
     assert col.count(False) >= 2  # a sync after the write
     assert (headless.data_dir() / "backups").is_dir()
 
@@ -71,4 +75,50 @@ def test_sync_tool_syncs_strictly_and_unsupported_actions_say_so(col):
     assert sync()["synced"] is True
     assert col == [True]
     with pytest.raises(AnkiError, match="isn't supported with ANKI_BACKEND=ankiweb"):
-        headless.invoke("deleteNotes", notes=[1])
+        headless.invoke("createModel", modelName="X")
+
+
+def _nid():
+    return search_notes('"deck:Spanish"')["notes"][0]["note_id"]
+
+
+def _scm():
+    return headless._col.db.scalar("select scm from col")
+
+
+def test_edits_write_locally_and_sync_once_after_the_burst(col, monkeypatch):
+    monkeypatch.setattr(headless, "SYNC_DELAY", 0.05)
+    nid, scm = _nid(), _scm()
+    update_notes([NoteUpdate(note_id=nid, fields={"Back": "hello!"}, add_tags=["x"])], dry_run=False)
+    assert get_notes([nid], raw=True)[0]["fields"]["Back"] == "hello!"
+    assert col == [False]  # only the sync before the first call so far: the post-write one waits for the burst to end
+    time.sleep(0.3)
+    assert col == [False, False]
+    assert _scm() == scm  # a normal sync: no schema change
+
+
+def test_move_suspend_options_restyle_delete(col):
+    list_decks()
+    scm = _scm()
+    create_deck("Archive")
+    assert move_cards('"deck:Spanish"', "Archive", dry_run=False)["moved"] == 1
+    assert suspend_cards('"deck:Archive"', dry_run=False)["changed"] == 1
+    assert headless.invoke("findCards", query="is:suspended")
+    assert deck_options("Archive", new_per_day=7, dry_run=False, change_shared_preset=True)["new_per_day"] == 7
+    restyle_note_type("Basic", [LookEdit(new=".card { color: red; }")], dry_run=False)
+    assert "red" in headless.invoke("modelStyling", modelName="Basic")["css"]
+    assert _scm() == scm  # none of these need a full sync
+    nid = search_notes('"deck:Archive"')["notes"][0]["note_id"]
+    def newest():  # backup names have 1 s resolution, so a forced one may overwrite the last: compare times
+        return max((f.stat().st_mtime_ns for f in (headless.data_dir() / "backups").glob("*.colpkg")), default=0)
+    before = newest()
+    time.sleep(0.01)
+    delete_notes([nid], dry_run=False)
+    assert newest() > before  # a fresh backup, despite Anki's 30-min limit
+    assert not search_notes('"deck:Archive"')["notes"]
+
+
+def test_store_media_keeps_the_name_it_was_given(col):
+    import base64
+    assert headless.invoke("storeMediaFile", filename="a.mp3", data=base64.b64encode(b"1").decode()) == "a.mp3"
+    assert headless.invoke("storeMediaFile", filename="a.mp3", data=base64.b64encode(b"2").decode()) == "a.mp3"

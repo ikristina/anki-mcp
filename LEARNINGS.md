@@ -303,3 +303,7 @@ What building the suite taught (details and numbers in `docs/evals.md`):
 - `uv sync` without extras uninstalls them from the venv (it removed the `rag` packages here). Use `uv sync --all-extras` locally.
 - The semantic index (`rag`) still holds the desktop collection's notes, so with the headless backend `add_notes`'s similarity warnings point at desktop note ids. Harmless while both are the same collection.
 - An atomic save (`tmp.replace(path)`) replaces a symlink with a plain file. Resolve the path first when the file may be a link (shared `profiles.json` in Google Drive).
+- Syncing after every write made `update_notes` cost a sync per AnkiConnect call (three per note with an image). A `threading.Timer` reset on each write gives one sync per burst; `atexit` flushes a pending one, since the timer thread is a daemon.
+- `col.media.write_data` renames on a clash, but `add_audio`/`update_notes` put the requested name in `[sound:…]`, so `storeMediaFile` trashes the old file first (AnkiConnect's `deleteExisting`).
+- Template and CSS edits through `col.models.update_dict` leave `scm` unchanged: a normal sync. The tests assert it.
+- With the headless backend, `_full_sync_pending` reads the server's own collection file. A collection created in a test has `ls = 0 < scm`, which looks like a pending full sync; seed `ls = scm` as a real download leaves it.

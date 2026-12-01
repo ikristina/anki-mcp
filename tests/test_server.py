@@ -885,3 +885,11 @@ def test_add_notes_queues_while_anki_is_unreachable_and_flushes_on_next_call(ank
     assert len(anki.notes) == before + 2 and offline.load() == []
     gato = next(n for n in anki.notes.values() if n["fields"].get("Word") == "el gato")
     assert "[sound:" in gato["fields"]["Audio"]  # audio made at flush time
+
+
+def test_no_code_can_delete_a_deck():
+    """The maintainer's rule (AGENTS.md): no tool deletes decks, on either backend."""
+    from pathlib import Path
+    src = "".join(f.read_text() for f in Path(server.__file__).parent.glob("*.py"))
+    for call in ("deleteDecks", "decks.remove", "remove_deck", "decks.rem("):
+        assert call not in src, f"{call} found: deleting decks is not allowed (AGENTS.md)"
