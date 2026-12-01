@@ -59,7 +59,7 @@ def load() -> dict[str, DeckProfile]:
 
 
 def save(profiles: dict[str, DeckProfile]) -> Path:
-    p = path()
+    p = path().resolve()  # follow a symlink (e.g. into Google Drive, shared by two computers) instead of replacing it
     p.parent.mkdir(parents=True, exist_ok=True)
     data = {deck: prof.model_dump(exclude_defaults=True) for deck, prof in sorted(profiles.items())}
     tmp = p.with_suffix(".tmp")

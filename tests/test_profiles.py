@@ -70,3 +70,14 @@ def test_invalid_file_is_reported(anki):
     profiles.path().write_text("{not json")
     with pytest.raises(AnkiError, match="invalid"):
         get_deck_profile(LATIN)
+
+
+def test_save_keeps_a_symlinked_profiles_file_linked(tmp_path, monkeypatch):
+    shared = tmp_path / "drive" / "profiles.json"
+    shared.parent.mkdir()
+    shared.write_text("{}")
+    link = tmp_path / "profiles.json"
+    link.symlink_to(shared)
+    monkeypatch.setenv("ANKI_MCP_PROFILES", str(link))
+    profiles.save({"Default": profiles.DeckProfile(note_type="Basic")})
+    assert link.is_symlink() and "Basic" in shared.read_text()

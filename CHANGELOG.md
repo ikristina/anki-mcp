@@ -13,6 +13,7 @@ Notable changes to anki-mcp, newest first. The format follows [Keep a Changelog]
 - `CHANGELOG.md`.
 
 ### Fixed
+- Saving a deck profile no longer turns a symlinked `profiles.json` (e.g. one shared by two computers through Google Drive) into a plain file: the save follows the link.
 - A dry run of `add_notes` with Anki unreachable now says that `dry_run=False` queues the notes. Before, a skill that always dry-runs first never reached the queue.
 - `move_cards` says to dry-run first even when the user waived confirmation (evals: 4 of 6 runs skipped it).
 - Anki wasn't opened automatically during the first 2 minutes after the computer started: the "opened moments ago" guard compared against boot time instead of "never opened".

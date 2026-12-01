@@ -302,3 +302,4 @@ What building the suite taught (details and numbers in `docs/evals.md`):
 - The background media upload dies with the process, so the backend waits (up to 60 s) for `media_sync_status().active` to clear at exit.
 - `uv sync` without extras uninstalls them from the venv (it removed the `rag` packages here). Use `uv sync --all-extras` locally.
 - The semantic index (`rag`) still holds the desktop collection's notes, so with the headless backend `add_notes`'s similarity warnings point at desktop note ids. Harmless while both are the same collection.
+- An atomic save (`tmp.replace(path)`) replaces a symlink with a plain file. Resolve the path first when the file may be a link (shared `profiles.json` in Google Drive).
