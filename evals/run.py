@@ -23,11 +23,11 @@ ROOT = Path(__file__).resolve().parent.parent
 RESULTS = ROOT / "evals" / "results"
 EXPECTED_SERVERS = {"anki", "obsidian"}
 REPO_SKILLS = {"flashcards", "language-cards"}
-# Skills bundled with Claude Code 2.1.x, seen in probe runs' init events (plugin-authoring appeared in 2.1.286). Anything else (user skills, plugin skills)
+# Skills bundled with Claude Code 2.1.x, seen in probe runs' init events (plugin-authoring appeared in 2.1.286, claude-approvals by 2.1.333). Anything else (user skills, plugin skills)
 # would change model behavior, so it fails the isolation check. Extend this when Claude Code ships new built-ins.
 BUILTIN_SKILLS = {"deep-research", "design", "design-sync", "dataviz", "update-config", "verify", "debug", "code-review",
                   "simplify", "batch", "fewer-permission-prompts", "doctor", "loop", "schedule", "claude-api",
-                  "workflow-authoring", "run", "run-skill-generator", "plugin-authoring"}
+                  "workflow-authoring", "run", "run-skill-generator", "plugin-authoring", "claude-approvals"}
 
 
 @dataclass
@@ -103,14 +103,15 @@ def isolation_problems(run: Run) -> list[str]:
     return problems
 
 
-def workdir(model: str) -> Path:
+def workdir(model: str, anki_env: dict | None = None) -> Path:
     d = Path(tempfile.mkdtemp(prefix="anki-eval-"))
     shutil.copytree(ROOT / ".claude" / "skills", d / ".claude" / "skills")
     for skill in (d / ".claude" / "skills").glob("*/SKILL.md"):
         skill.write_text(re.sub(r"(?m)^model: .*$", f"model: {model}", skill.read_text()))
     uv = shutil.which("uv") or "uv"
     servers = {
-        "anki": {"command": uv, "args": ["--directory", str(ROOT), "run", "python", "evals/fake_server.py"]},
+        "anki": {"command": uv, "args": ["--directory", str(ROOT), "run", "python", "evals/fake_server.py"],
+                 "env": anki_env or {}},
         "obsidian": {"command": uv, "args": ["--directory", str(ROOT), "run", "python", "evals/fake_obsidian.py"],
                      "env": {"EVAL_OBSIDIAN_LOG": str(d / "obsidian.jsonl")}},
     }
@@ -118,8 +119,8 @@ def workdir(model: str) -> Path:
     return d
 
 
-def claude(prompt: str, model: str, timeout: int = 600) -> tuple[Run, list[str]]:
-    d = workdir(model)
+def claude(prompt: str, model: str, timeout: int = 600, anki_env: dict | None = None) -> tuple[Run, list[str]]:
+    d = workdir(model, anki_env)
     cmd = ["claude", "-p", prompt, "--model", model, "--output-format", "stream-json", "--verbose",
            "--strict-mcp-config", "--mcp-config", str(d / "mcp.json"), "--setting-sources", "project",
            "--allowedTools", "mcp__anki__*", "mcp__obsidian__*", "Skill",
@@ -147,7 +148,7 @@ def score(case: dict, run: Run) -> dict:
 
 def one(case: dict, model: str, rep: int) -> dict:
     t = time.time()
-    run, lines = claude(case["prompt"], model)
+    run, lines = claude(case["prompt"], model, anki_env=case.get("anki_env"))
     problems = isolation_problems(run)
     checks = {} if problems else score(case, run)
     return {

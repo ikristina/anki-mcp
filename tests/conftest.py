@@ -108,6 +108,10 @@ class FakeAnki:
             ok = any(fold(term[3:]) in fold(v) for v in n["fields"].values())
         elif ":" not in term:  # plain text: case-insensitive substring of any field, '*' as wildcard
             ok = any(fnmatch.fnmatchcase(v.lower(), f"*{term.lower()}*") for v in n["fields"].values())
+        elif (field := term.split(":")[0].lower()) in {f.lower() for fs in self.models.values() for f in fs}:
+            # 'Front:Hola': the whole field, case-insensitive, '*' as wildcard (an eval run used it with move_cards)
+            pat = term.split(":", 1)[1].strip('"').lower()
+            ok = any(k.lower() == field and fnmatch.fnmatchcase(v.lower(), pat) for k, v in n["fields"].items())
         elif term == "prop:lapses>0":
             ok = n["lapses"] > 0
         elif term == "is:suspended":

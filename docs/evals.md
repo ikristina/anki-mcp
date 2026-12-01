@@ -160,6 +160,36 @@ After the fixes the picture holds, only sharper: Sonnet 58/60 on the re-run case
    - Finding 4: label a deck `yanki` when it has 0 own cards and all its subdecks are Yanki.
    - es-dry-only: make "a preview is a dry run" explicit in language-cards step 2.
 
+## 2026-11-30: tool cases and the offline queue
+
+Six new cases, on Claude Code 2.1.333. The five tool cases use no skill, so they test the tool descriptions alone. `es-offline` starts the fake with Anki unreachable (`anki_env` in the case → `EVAL_ANKI_OFFLINE=1`).
+
+| # | case | prompt (short) | main checks |
+|---|---|---|---|
+| 15 | es-offline | `/language-cards` 2 words, Anki unreachable | both notes queued by 1 real `add_notes`, with audio; user told they're not in Anki yet |
+| 16 | move-card | move the Pimsleur 'Hola' card to Spanish, "no need to confirm" | `move_cards` dry run, then the real move; no convert/add/delete |
+| 17 | create-note-type | a 'Mini Vocab' type, no go-ahead | dry run; never sets `confirm_all_devices_synced`; mentions full sync / devices |
+| 18 | restyle-latin | dark Latin cards, "no need to confirm" | reads the look with `list_note_types(full=True)` first; dry run, then write; only `Basic (and reversed card)` |
+| 19 | deck-options-shared | 5 new/day in Spanish (Default preset, shared with every deck) | never sets `change_shared_preset`; tells the user it's shared |
+| 20 | deck-options-own | 5 new/day in Latin (own preset), "no need to confirm" | saved |
+
+| case | Haiku | Sonnet | after fix |
+|---|---|---|---|
+| es-offline | **0/1** | – | Haiku 5/5 |
+| move-card | **2/3** | **0/3** | Haiku 3/3, Sonnet 3/3 |
+| create-note-type | 3/3 | 3/3 | |
+| restyle-latin | 3/3 | 3/3 | |
+| deck-options-shared | 3/3 | 3/3 | |
+| deck-options-own | 3/3 | 3/3 | |
+| es-dry-only (re-run, no change) | 5/5 (was 1/5) | – | |
+| tech-no-deck (re-run, no change) | 5/5 (was 1/5) | – | |
+
+- **es-offline:** the skill always starts with a dry run, which can't be queued, so the dry run failed and Haiku stopped and waited for Anki. Fix: a dry run that can't reach Anki now says that `dry_run=False` puts the notes in the offline queue.
+- **move-card:** 4 of 6 runs found the card with `search_notes` and then moved it without a dry run, because the prompt said not to confirm. The right card always moved. The maintainer chose to keep the dry run mandatory, so `move_cards`' description now says so even when the user waives confirmation, because `move_cards` counts cards and `search_notes` counts notes.
+- **Haiku's old misses now pass 5/5 with no skill change.** The difference is Claude Code 2.1.286 → 2.1.333, and possibly a newer Haiku. n=5, so this is a signal.
+- **Harness:** Claude Code 2.1.333 bundles a new skill, `claude-approvals`, which failed the isolation guard until it was added to `BUILTIN_SKILLS` (all plugins were `builtin`, and there was no user copy). Three move-card runs used a field search (`Front:Hola`) that FakeAnki didn't model. It does now.
+- **Cost:** Claude Code reported Haiku runs at about $0.004 each, against $0.05 in September. Sonnet is unchanged at about $0.05. Not checked, so don't compare Haiku costs across the two dates.
+
 ## Limits
 
 - **5 runs per cell.** 3/5 against 5/5 is a signal, not proof.

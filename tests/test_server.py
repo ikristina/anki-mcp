@@ -870,7 +870,7 @@ def test_add_notes_queues_while_anki_is_unreachable_and_flushes_on_next_call(ank
     from anki_mcp import offline
     before = len(anki.notes)
     anki.offline = True
-    with pytest.raises(AnkiError, match="Cannot reach"):  # a dry run can't validate offline, so it isn't queued
+    with pytest.raises(AnkiError, match="offline queue"):  # a dry run can't validate offline: not queued, but points at the queue
         add_notes([NoteInput(**SPANISH, fields={"Word": "el gato"})], dry_run=True)
     r = add_notes([NoteInput(**SPANISH, fields={"Word": "el gato", "Meaning": "cat"}, audio=AudioSpec(field="Audio", voice="es-MX")),
                    NoteInput(deck="Spansh", fields={"Front": "typo deck", "Back": "x"})])

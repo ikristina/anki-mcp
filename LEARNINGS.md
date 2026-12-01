@@ -277,3 +277,10 @@ What building the suite taught (details and numbers in `docs/evals.md`):
 - With auto-launch, the queue only fills when Anki is stuck (profile picker, update dialog, busy) or not on macOS. When the Mac is asleep the server is unreachable too, so a queue on the Mac can't help; only Phase 6 (or a queue on the client side) covers that.
 - The queue file is shared by the stdio and HTTP servers, which can run at the same time: `fcntl.flock` around read-modify-write, and each batch is dropped from the file right after it's tried, so a failure halfway through keeps the rest.
 - The eval fake server needs its own `ANKI_MCP_QUEUE`, or an eval run's `add_notes` would flush the user's real queue into FakeAnki and delete it.
+- A dry-run-first skill never reaches a queue that only real writes use: the eval's first offline run stopped at the failed dry run. The error a dry run gets has to point at the queue (`dry_run=False`). Found by the `es-offline` eval case, not by the unit test, which called `add_notes` directly.
+
+## Evals on Claude Code 2.1.333 (2026-11-30)
+
+- "No need to confirm" makes Sonnet skip a tool's default dry run (0/3 on move-card) when `search_notes` already showed the match. A dry run that must happen regardless has to say so in the tool description itself.
+- New Claude Code versions bundle new skills (`claude-approvals`), which trips the isolation guard. Check the init event's `plugins` are all `builtin` before allowlisting.
+

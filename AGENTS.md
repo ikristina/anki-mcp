@@ -42,6 +42,7 @@ Run `pytest` after every change to `src/`, and the smoke test too when Anki is a
 - `docs/building-a-tts-voice.md`: making a TTS voice for a language with no good free one (the Latin Piper voice + a general recipe)
 - `docs/observability.md`: OpenTelemetry how-to (viewing anki-mcp's telemetry; adding OTel to any MCP server)
 - `ROADMAP.md`: planned headless / AnkiWeb-sync work
+- `docs/phase-6-spike.md`: Phase 6.0 research (official `anki` package vs fastanki, AnkiWeb terms, the spike plan)
 
 ## Rules
 

@@ -6,11 +6,14 @@ Notable changes to anki-mcp, newest first. The format follows [Keep a Changelog]
 
 ### Added
 - **Offline queue for `add_notes`**: when Anki can't be reached, the notes are saved to `~/.config/anki-mcp/queue.json` (`ANKI_MCP_QUEUE` overrides it) with status `queued` instead of failing. The next `add_notes` call that reaches Anki adds them first (with audio) and reports them under `queue`; a queued note that fails then comes back in full. Dry runs are never queued.
+- Evals: six cases for the offline queue, `move_cards`, `create_note_type`, `restyle_note_type` and `deck_options` (results in [docs/evals.md](docs/evals.md)).
 - **Anki opens itself**: when AnkiConnect can't be reached on macOS, the server runs `open -g -a Anki` (in the background), waits up to 60 s for AnkiConnect and retries the call. Turn it off with `ANKI_MCP_AUTOLAUNCH=0`; `ANKI_MCP_ANKI_APP` names a different app. It never relaunches more than once in 2 minutes.
 - **Remote access for claude.ai** (web, desktop and mobile apps): `anki-mcp http --public-url https://…` serves the same tools over Streamable HTTP. A built-in single-user OAuth sign-in comes with it: dynamic client registration, PKCE, a passphrase login page, 1-hour access tokens and 90-day rotating refresh tokens, stored only as hashes. `anki-mcp remote-setup` sets the passphrase, and `anki-mcp remote-revoke` signs every client out. Reached through Tailscale Funnel or a named Cloudflare Tunnel. Guide: [docs/remote-access.md](docs/remote-access.md).
 - `CHANGELOG.md`.
 
 ### Fixed
+- A dry run of `add_notes` with Anki unreachable now says that `dry_run=False` queues the notes. Before, a skill that always dry-runs first never reached the queue.
+- `move_cards` says to dry-run first even when the user waived confirmation (evals: 4 of 6 runs skipped it).
 - Anki wasn't opened automatically during the first 2 minutes after the computer started: the "opened moments ago" guard compared against boot time instead of "never opened".
 - The login page's Content-Security-Policy blocked the redirect back to claude.ai after the passphrase was accepted, so the retry showed "sign-in link expired". `form-action` now allows the client's callback origin.
 

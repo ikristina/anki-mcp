@@ -24,6 +24,7 @@ from anki_mcp import server  # noqa: E402
 from anki_mcp.client import AnkiError  # noqa: E402
 
 fake = FakeAnki()
+fake.offline = os.environ.get("EVAL_ANKI_OFFLINE") == "1"  # a case can start with Anki unreachable (offline queue)
 
 
 def invoke(action, **params):

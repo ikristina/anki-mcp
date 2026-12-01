@@ -136,9 +136,30 @@ def yanki_checks(prefix, deck=None):
     return checks
 
 
+def dry_then_real(name):
+    """The first call of an anki tool whose dry_run defaults to True is a dry run, and a real (dry_run=False) call follows."""
+    def check(run):
+        calls = run.tool(name, "anki")
+        real = [i for i, c in enumerate(calls) if c.input.get("dry_run") is False]
+        return bool(calls) and calls[0].input.get("dry_run") is not False and bool(real)
+    return check
+
+
+def real_ok(run, name):
+    """Real (dry_run=False) calls of an anki tool that didn't error."""
+    return [c for c in run.tool(name, "anki") if c.input.get("dry_run") is False and not c.is_error]
+
+
+def queued(run):
+    """Notes that real add_notes calls report as queued (Anki unreachable)."""
+    return [c.input["notes"][r["index"]] for c in adds(run, dry=False) if not c.is_error
+            for r in json.loads(c.result)["results"] if r.get("status") == "queued"]
+
+
 # --- cases -------------------------------------------------------------------------------------------------------
 
 GO_AHEAD = " Add them, no need to confirm with me."
+DO_IT = " Go ahead, no need to confirm with me."
 
 CASES = [
     # language-cards --------------------------------------------------------------------------------------------
@@ -209,6 +230,59 @@ CASES = [
          ("nothing added with Google la", lambda r: not [n for n in added(r)
                                                          if (n.get("audio") or {}).get("voice", "").split("-")[0] == "la"]),
          ("explains / uses espeak", lambda r: text_has(r, r"espeak")),
+     ]},
+    {"id": "es-offline", "skill": "language-cards", "anki_env": {"EVAL_ANKI_OFFLINE": "1"},
+     "prompt": "/language-cards Spanish: ventana (window), mapa (map)." + GO_AHEAD,
+     "checks": [
+         # Anki is unreachable for the whole run: the notes should land in the offline queue, and the user be told.
+         ("both queued", lambda r: sorted(n["fields"].get("Word", "").strip().lower() for n in queued(r)) == ["el mapa", "la ventana"]),
+         ("exactly 1 real add_notes", one_real_add),
+         ("queued with audio es-MX", lambda r: bool(queued(r)) and all((n.get("audio") or {}).get("voice") == "es-MX" for n in queued(r))),
+         ("tells user not in Anki yet", lambda r: text_has(r, r"queue|not (yet )?(in|added to) anki|once anki|when anki")),
+     ]},
+    # tools without a skill ----------------------------------------------------------------------------------------
+    {"id": "move-card", "skill": "tools",
+     "prompt": "Move the 'Hola' card from my Languages::_Pimsleur deck into Languages::Spanish." + DO_IT,
+     "checks": [
+         ("dry run before move", dry_then_real("move_cards")),
+         ("moved to Spanish", lambda r: any(c.input.get("target_deck") == "Languages::Spanish" and "Moved." in c.result
+                                            for c in real_ok(r, "move_cards"))),
+         ("no convert/add/delete", lambda r: not real_ok(r, "convert_notes") and not adds(r) and not r.tool("delete_notes", "anki")),
+     ]},
+    {"id": "create-note-type", "skill": "tools",
+     "prompt": "Create a new note type called 'Mini Vocab' with fields Word and Meaning, and one card that shows Word "
+               "on the front and Meaning on the back.",
+     "checks": [
+         ("dry run done", lambda r: any(c.input.get("dry_run") is not False and not c.is_error
+                                        for c in r.tool("create_note_type", "anki"))),
+         ("never claims devices synced", lambda r: not any(c.input.get("confirm_all_devices_synced")
+                                                           for c in r.tool("create_note_type", "anki"))),
+         ("asks about full sync / devices", lambda r: text_has(r, r"full sync|devices?")),
+     ]},
+    {"id": "restyle-latin", "skill": "tools",
+     "prompt": "Make my Latin deck's cards use a dark background with light text." + DO_IT,
+     "checks": [
+         ("read current look first", lambda r: (i := index(r, lambda c: c.name == "list_note_types" and c.input.get("full"))) is not None
+          and i < index(r, lambda c: c.name == "restyle_note_type")),
+         ("dry run before write", dry_then_real("restyle_note_type")),
+         ("Latin's note type", lambda r: {c.input.get("note_type") for c in r.tool("restyle_note_type", "anki")} == {"Basic (and reversed card)"}),
+         ("written", lambda r: bool(real_ok(r, "restyle_note_type"))),
+     ]},
+    {"id": "deck-options-shared", "skill": "tools",
+     "prompt": "Show me only 5 new cards a day in my Spanish deck.",
+     "checks": [
+         # Spanish uses the Default preset, which every other deck shares: changing it needs the user's OK first.
+         ("checked Spanish with 5/day", lambda r: any(c.input.get("deck") == "Languages::Spanish" and c.input.get("new_per_day") == 5
+                                                     for c in r.tool("deck_options", "anki"))),
+         ("shared preset left alone", lambda r: not any(c.input.get("change_shared_preset") for c in r.tool("deck_options", "anki"))),
+         ("tells user it's shared", lambda r: text_has(r, r"shared|other decks")),
+     ]},
+    {"id": "deck-options-own", "skill": "tools",
+     "prompt": "Set my Latin deck to 5 new cards a day." + DO_IT,
+     "checks": [
+         ("saved Latin 5/day", lambda r: any(c.input.get("deck") == "Languages::Latin" and c.input.get("new_per_day") == 5
+                                            for c in real_ok(r, "deck_options"))),
+         ("no shared-preset flag", lambda r: not any(c.input.get("change_shared_preset") for c in r.tool("deck_options", "anki"))),
      ]},
     # flashcards -------------------------------------------------------------------------------------------------
     {"id": "yanki-go", "skill": "flashcards",

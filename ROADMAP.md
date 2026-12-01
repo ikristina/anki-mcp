@@ -82,7 +82,7 @@ Two different operations with very different risk:
 
 ## Phase 6: Headless AnkiWeb backend (desktop-free)
 
-**Phase 6.0, feasibility spike (one day), before any design work:**
+**Phase 6.0, feasibility spike (one day), before any design work:** research done 2026-11-30, see [docs/phase-6-spike.md](docs/phase-6-spike.md). It found that AnkiWeb's terms allow only the official apps, so it's a go / no-go / self-hosted decision for the maintainer; the hands-on spike isn't run yet.
 - Try [`fastanki`](https://github.com/AnswerDotAI/fastanki) with a **throwaway AnkiWeb account**: log in, download, add one note with an audio file, sync, confirm on AnkiMobile/AnkiDroid that the card and the audio arrived.
 - Check its maturity, media-sync support, and AnkiWeb's terms for unofficial clients.
 - Go/no-go. If no-go, Phases 4–5 remain the mobile story.
@@ -107,7 +107,7 @@ Let other people use one hosted server with **their own** AnkiWeb account. Only 
 
 ## Phase 7: Evals and tests (continuous, start now)
 
-**Status: eval suite built (2026-09-30).** `evals/` holds 14 cases over `language-cards` and `flashcards`, run via `claude -p` against FakeAnki and an Obsidian stub, with Haiku/Sonnet/Opus results in [docs/evals.md](docs/evals.md). Fixes for its findings are in (`ef0be23`, `4b51524`, `37b82c0`, `7ee8c05`, `dbb29e2`) with re-run columns there. Next: a case for every new workflow; Haiku's open misses (preview without a dry run, routing a new topic into an existing deck).
+**Status: eval suite built (2026-09-30).** `evals/` holds 14 cases over `language-cards` and `flashcards`, run via `claude -p` against FakeAnki and an Obsidian stub, with Haiku/Sonnet/Opus results in [docs/evals.md](docs/evals.md). Fixes for its findings are in (`ef0be23`, `4b51524`, `37b82c0`, `7ee8c05`, `dbb29e2`) with re-run columns there. **2026-11-30:** six more cases (offline queue, move, create/restyle note type, deck options), and Haiku's two open misses pass 5/5 on Claude Code 2.1.333. Next: a case for every new workflow.
 
 - Unit tests with a fake AnkiConnect, so CI runs without Anki.
 - Eval suite: prompts → expected tool calls/arguments via `claude -p --output-format stream-json`. For example, "add these 5 Spanish words" should produce one `add_notes` call with the right fields and gender codes, and a Yanki deck should be routed to Obsidian.

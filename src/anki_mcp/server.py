@@ -772,7 +772,12 @@ def add_notes(
     `queue`; a queued note that fails then comes back in full in its result's `note`, so show it to the user.
     """
     if dry_run:
-        return _add_notes(notes, True, allow_duplicates)
+        try:
+            return _add_notes(notes, True, allow_duplicates)
+        except AnkiUnreachable as e:  # an eval run: the skill's dry run failed here, and the agent never reached the queue
+            raise AnkiUnreachable(f"{e} A dry run needs Anki, so nothing was checked. To keep these notes anyway, call "
+                                  "add_notes with dry_run=False: they wait in the offline queue, unchecked, and are "
+                                  "added with audio the next time add_notes reaches Anki.") from e
     try:
         invoke("version")  # probe before writing anything: after a timed-out write, Anki may still apply it later
     except AnkiUnreachable as e:
@@ -1063,7 +1068,8 @@ def move_cards(
     carries the move to the other devices.
 
     Dry run by default: it reports how many cards match, which decks they are in now (`from`, so the move can be
-    undone), and a sample; show that to the user, then call again with dry_run=False. At most 200 cards per call.
+    undone), and a sample; show that to the user, then call again with dry_run=False. Always dry-run first, even when
+    the user said not to confirm or search_notes already found the cards: it counts cards, not notes. At most 200 cards per call.
     Moves cards, not notes: if the search matches only some cards of a note, the rest stay where they are
     (`notes_left_partly_behind` counts those). Cards in Yanki decks are skipped (Obsidian owns them), and a Yanki deck
     can't be a target. Cards already in the target are left alone.
