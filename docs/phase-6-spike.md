@@ -1,6 +1,6 @@
 # Phase 6.0: can the server work without the Anki desktop app?
 
-Research done 2026-11-30, before the hands-on spike. Sources are linked; the spike itself hasn't been run.
+Research and hands-on spike done 2026-11-30 (option A, throwaway account). Results: [Spike results](#spike-results-2026-11-30).
 
 ## The decision
 
@@ -62,3 +62,40 @@ In a fresh venv outside the repo, with a throwaway account that the phone has sy
 
 Only the spike can show: whether AnkiWeb accepts a headless client (or warns or blocks it), whether media uploads
 within the same sync call, how long the sync key lasts, and whether the phone sees a conflict afterwards.
+
+## Spike results (2026-11-30)
+
+Run with `anki==26.9.4` on Python 3.14 (macOS), against a throwaway AnkiWeb account, from a script outside the repo. The
+password was typed into `getpass` in the user's own terminal; only the sync key was saved (file mode 600). The phone
+was **not** signed in to the throwaway account: switching a phone's account forces a one-way full sync of its
+collection. The checks were done on ankiweb.net instead.
+
+| Step | Result |
+|---|---|
+| Log in (`sync_login`) | ✅ 16-character sync key; endpoint empty (= default server) |
+| First sync, empty collection | ✅ `NO_CHANGES`; AnkiWeb answered with `new_endpoint` `https://sync40.ankiweb.net/`, saved and used from then on |
+| Add a Basic note with an mp3 to deck `Spike`, sync | ✅ guard held: `FULL_UPLOAD` (the account had never held a collection), the script stopped |
+| Accept that one-way upload explicitly | ✅ collection uploaded, media `Added: 1↑` within the same call (about 2 s), next sync `NO_CHANGES` |
+| ankiweb.net: card there, audio plays, review "Good" | ✅ (checked by the user) |
+| Sync back | ✅ review arrived: `revlog` 0 → 1 |
+| Local schema change (field added to Basic) | ✅ `sync_status` → `FULL_SYNC` before syncing; `sync_collection` → `FULL_SYNC`, not accepted |
+
+No warning, throttling or `server_message` from AnkiWeb in any call.
+
+Gotchas:
+- `SyncAuth(endpoint="")` fails with "Invalid sync server specified". Leave the field unset when the login returns an empty endpoint.
+- Save `new_endpoint` when a sync returns one. AnkiWeb assigns each account to a shard.
+- A brand-new account's first real sync is always `FULL_UPLOAD`. A Phase 6 setup step must do it once, explicitly.
+- `required` stays `NO_CHANGES` even when the sync pulled changes (the review arrived on a `NO_CHANGES` sync). It
+  means "no full sync needed", not "nothing changed".
+
+**Not settled by this spike:**
+- how long the sync key lasts, and whether it survives a password change;
+- whether AnkiWeb keeps tolerating a headless client over weeks;
+- what a phone sees after the server writes (not tested, to keep the phone on the real account);
+- whether the `anki` wheel imports on a Linux server image.
+
+**Verdict: technically a go.** The official package syncs collection and media, reports full syncs without
+accepting them, and needed no workaround beyond the endpoint handling above. Whether to build Phase 6 now is the
+maintainer's call.
+

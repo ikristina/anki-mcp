@@ -82,7 +82,7 @@ Two different operations with very different risk:
 
 ## Phase 6: Headless AnkiWeb backend (desktop-free)
 
-**Phase 6.0, feasibility spike (one day), before any design work:** research done 2026-11-30, see [docs/phase-6-spike.md](docs/phase-6-spike.md). It found that AnkiWeb's terms allow only the official apps, so it's a go / no-go / self-hosted decision for the maintainer; the hands-on spike isn't run yet.
+**Phase 6.0, feasibility spike (one day), before any design work:** research done 2026-11-30, see [docs/phase-6-spike.md](docs/phase-6-spike.md). It found that AnkiWeb's terms allow only the official apps. The maintainer chose to try it with a throwaway account. The hands-on spike passed the same day with the official `anki` package: login, collection and media sync, a review round trip via ankiweb.net, and full-sync detection. Technically a go; not built yet.
 - Try [`fastanki`](https://github.com/AnswerDotAI/fastanki) with a **throwaway AnkiWeb account**: log in, download, add one note with an audio file, sync, confirm on AnkiMobile/AnkiDroid that the card and the audio arrived.
 - Check its maturity, media-sync support, and AnkiWeb's terms for unofficial clients.
 - Go/no-go. If no-go, Phases 4–5 remain the mobile story.

@@ -284,3 +284,10 @@ What building the suite taught (details and numbers in `docs/evals.md`):
 - "No need to confirm" makes Sonnet skip a tool's default dry run (0/3 on move-card) when `search_notes` already showed the match. A dry run that must happen regardless has to say so in the tool description itself.
 - New Claude Code versions bundle new skills (`claude-approvals`), which trips the isolation guard. Check the init event's `plugins` are all `builtin` before allowlisting.
 
+## Headless AnkiWeb spike (Phase 6.0, 2026-11-30)
+
+- Official `anki` package: `SyncAuth(endpoint="")` is rejected as "Invalid sync server specified", so leave the field unset. Save the `new_endpoint` a sync returns (AnkiWeb shards accounts, e.g. `sync40`).
+- `SyncOutput.required == NO_CHANGES` means "no full sync needed", not "nothing changed": a review made on ankiweb.net arrived on a `NO_CHANGES` sync.
+- A fresh account's first sync with any content is `FULL_UPLOAD`. Accept it once, explicitly; every later sync is normal.
+- Never sign a phone in to a test account to check results: switching accounts forces a one-way full sync of the phone's collection. ankiweb.net (study in the browser, audio plays there) checks the card, the media and a review just as well.
+
