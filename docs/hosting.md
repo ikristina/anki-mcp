@@ -23,6 +23,8 @@ Any 64-bit Linux box with Docker and Compose: a small VPS, a home server, a Rasp
 image is Debian 12 based and was tested on arm64; x86_64 should work the same (`anki` ships wheels for both) but hasn't
 been run.
 
+**Free option: a Google Cloud e2-micro VM** (step-by-step in [the appendix](#appendix-a-free-google-cloud-e2-micro-vm)).
+
 Platforms that route traffic to your app through their own proxy (Fly.io, Railway, Render) would need the server to
 listen on a public interface. It refuses to (it only binds `127.0.0.1`), so use a machine where the Tailscale
 container can run next to it.
@@ -48,8 +50,12 @@ chmod 600 .env
 docker compose up -d --build
 ```
 
-The node is called `anki`. Check `docker compose logs tailscale` for the exact address; if the name was taken it gets
-a suffix (`anki-1`), and `ANKI_MCP_PUBLIC_URL` must match it. The `anki-mcp` container keeps restarting until steps 4
+The node is called `anki`. Check the exact address with `docker compose exec tailscale tailscale funnel status`; if
+the name was taken it gets a suffix (`anki-1`), and `ANKI_MCP_PUBLIC_URL` in `.env` must match it.
+
+`docker compose logs tailscale` then shows `proxy error: dial tcp 127.0.0.1:8848: connection refused` until the
+server runs, and soon `TLS handshake error … unsupported versions` / `no cipher suite` lines: internet scanners that
+found the name in the public certificate log. Harmless; without the passphrase they get nothing. The `anki-mcp` container keeps restarting until steps 4
 and 5 are done; that's expected.
 
 ## 4. Log in to AnkiWeb and set a passphrase (once)
@@ -68,11 +74,14 @@ curl https://anki.<tailnet>.ts.net/health
 ## 5. Deck profiles and Piper voices
 
 The server has its own copy of the deck profiles. Copy yours in, plus any Piper voice the profiles use (the Latin
-deck uses `piper:la_LA-vox-medium`):
+deck uses `piper:la_LA-vox-medium`). First get the files onto the server: `~/.config/anki-mcp/profiles.json` and the
+`.onnx` + `.onnx.json` pair from `~/.local/share/piper-voices` on the Mac (`scp`, or the SSH window's upload button on
+Google Cloud). Then, in the `anki-mcp` folder, with the files in your home folder on the server:
 
 ```bash
-docker compose cp ~/.config/anki-mcp/profiles.json anki-mcp:/data/.config/anki-mcp/profiles.json
-docker compose cp ~/.local/share/piper-voices anki-mcp:/data/.local/share/piper-voices
+docker compose cp ~/profiles.json anki-mcp:/data/.config/anki-mcp/profiles.json
+mkdir -p ~/piper-voices && mv ~/*.onnx ~/*.onnx.json ~/piper-voices/
+docker compose cp ~/piper-voices anki-mcp:/data/.local/share/piper-voices
 ```
 
 From then on, `set_deck_profile` calls made through the server change only the server's copy.
@@ -97,3 +106,37 @@ second one with the same tools.
 Everything the server keeps is in the `anki-data` volume, mounted at `/data`: the collection copy and backups
 (`.local/share/anki-mcp`), the AnkiWeb sync key and the passphrase hash and tokens (`.config/anki-mcp`, mode 600), the
 profiles and the Piper voices. Treat the volume like a password: the sync key gives full access to your AnkiWeb account.
+
+## Appendix: a free Google Cloud e2-micro VM
+
+Google's free tier includes one e2-micro VM with no end date
+(https://docs.cloud.google.com/free/docs/free-cloud-features). New accounts get it through the free trial. **Switch to
+a paid billing account before the trial's 90 days end**, or the VM is stopped and deleted; within the free limits it
+still costs nothing.
+
+1. Sign up for the free trial, then Billing → Budgets & alerts: a $1 budget with an email alert.
+2. Compute Engine → Create instance:
+   - Machine type **e2-micro**; region **us-west1**, **us-central1** or **us-east1** (other regions are charged)
+   - OS and storage: Debian 12, **Standard persistent disk**, **20 GB** (the default "Balanced" is not free; up to 30 GB is)
+   - Data protection: no backups (snapshots are charged)
+   - Networking: leave every firewall box unchecked (Tailscale only connects outwards), keep the default interface
+     and external IP
+   - Observability: turn off "Install Ops Agent" (about 100 MB of the 1 GB RAM, and its logs can be billed)
+   - Advanced: optionally tick "Enable deletion protection"
+
+   The console's monthly estimate (about US$6) doesn't subtract the free tier; billing does. Check Billing → Reports
+   the next day: the e2-micro should show a matching free-tier credit.
+3. Click **SSH** on the VM's row, and add swap (1 GB of RAM is too little for the image build):
+   ```bash
+   sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile && echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+   ```
+4. Install git and Docker:
+   ```bash
+   sudo apt-get update && sudo apt-get install -y git && curl -fsSL https://get.docker.com | sudo sh && sudo usermod -aG docker $USER
+   ```
+5. Close the SSH window and open it again, then check `docker compose version && free -h` (Compose v2 or later, 2.0Gi swap).
+6. Continue with [step 2](#2-tailscale) above. A short way to write `.env` (replace both placeholders):
+   ```bash
+   printf 'TS_AUTHKEY=%s\nANKI_MCP_PUBLIC_URL=https://anki.%s\n' 'tskey-auth-…' 'tail1a2b.ts.net' > .env && chmod 600 .env
+   ```
+   The image build takes about 5–10 minutes on this VM.
