@@ -64,7 +64,7 @@ def validate_voice(voice: str) -> None:
         if lang in _GOOGLE_FAKE or lang not in tts_langs():
             raise AnkiError(f"Google has no real '{lang}' voice. For Latin use 'espeak:la' or 'macos:Alice'.")
     elif engine == "espeak":
-        _require("espeak-ng", "Install it with `brew install espeak-ng`.")
+        _require("espeak-ng", "Install it with `brew install espeak-ng` (Mac) or `apt install espeak-ng` (Linux).")
         listing = subprocess.run(["espeak-ng", f"--voices={name}"], capture_output=True, text=True).stdout
         if len(listing.strip().splitlines()) < 2:
             raise AnkiError(f"eSpeak has no '{name}' voice. List them with `espeak-ng --voices`.")
@@ -149,7 +149,7 @@ def _require(binary: str, hint: str) -> None:
 
 
 def _espeak_wav(text: str, lang: str) -> bytes:
-    _require("espeak-ng", "Install it with `brew install espeak-ng`.")
+    _require("espeak-ng", "Install it with `brew install espeak-ng` (Mac) or `apt install espeak-ng` (Linux).")
     raw = subprocess.run(["espeak-ng", "-v", lang, "-s", "140", "--stdout", text], capture_output=True, check=True).stdout
     # espeak streams WAV with placeholder chunk sizes that afconvert rejects; rewrite a proper header.
     rate = struct.unpack("<I", raw[24:28])[0]
@@ -200,10 +200,14 @@ def _piper_wav(text: str, voice: str) -> bytes:
 
 
 def _to_m4a(audio: bytes, suffix: str) -> bytes:
-    """Compress to AAC (.m4a) with macOS's afconvert; Anki plays m4a on all platforms."""
-    _require("afconvert", "afconvert ships with macOS.")
+    """Compress to AAC (.m4a) with macOS's afconvert, or ffmpeg elsewhere (Linux); Anki plays m4a on all platforms."""
     with tempfile.TemporaryDirectory() as tmp:
         src, dst = Path(tmp) / f"in{suffix}", Path(tmp) / "out.m4a"
         src.write_bytes(audio)
-        subprocess.run(["afconvert", "-f", "m4af", "-d", "aac", str(src), str(dst)], capture_output=True, check=True)
+        if shutil.which("afconvert"):
+            cmd = ["afconvert", "-f", "m4af", "-d", "aac", str(src), str(dst)]
+        else:
+            _require("ffmpeg", "Install it with `apt install ffmpeg` (afconvert, used instead on a Mac, ships with macOS).")
+            cmd = ["ffmpeg", "-nostdin", "-loglevel", "error", "-i", str(src), "-c:a", "aac", "-b:a", "64k", str(dst)]
+        subprocess.run(cmd, capture_output=True, check=True)
         return dst.read_bytes()

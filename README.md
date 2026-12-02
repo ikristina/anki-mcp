@@ -140,7 +140,7 @@ tailscale funnel --bg 8848                                     # or a named Clou
 uv run anki-mcp http --public-url https://<machine>.<tailnet>.ts.net
 ```
 
-Then claude.ai → Settings → Connectors → Add custom connector → `https://<machine>.<tailnet>.ts.net/mcp`. Full guide and security notes: [docs/remote-access.md](docs/remote-access.md).
+Then claude.ai → Settings → Connectors → Add custom connector → `https://<machine>.<tailnet>.ts.net/mcp`. Full guide and security notes: [docs/remote-access.md](docs/remote-access.md). Without the Mac: [docs/hosting.md](docs/hosting.md) runs it in Docker on a Linux server, synced with AnkiWeb.
 
 ### Optional
 

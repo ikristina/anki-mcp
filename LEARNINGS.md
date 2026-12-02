@@ -307,3 +307,11 @@ What building the suite taught (details and numbers in `docs/evals.md`):
 - `col.media.write_data` renames on a clash, but `add_audio`/`update_notes` put the requested name in `[sound:…]`, so `storeMediaFile` trashes the old file first (AnkiConnect's `deleteExisting`).
 - Template and CSS edits through `col.models.update_dict` leave `scm` unchanged: a normal sync. The tests assert it.
 - With the headless backend, `_full_sync_pending` reads the server's own collection file. A collection created in a test has `ls = 0 < scm`, which looks like a pending full sync; seed `ls = scm` as a real download leaves it.
+
+## Docker (Phase 6.3, 2026-12-01)
+
+- A server bound to `127.0.0.1` in a container is unreachable from outside it. Instead of binding `0.0.0.0`, the app container uses `network_mode: service:tailscale`: both share one network namespace, so Tailscale Serve/Funnel proxies to `127.0.0.1:8848`. The same trick works for a `cloudflared` sidecar.
+- Fly.io, Railway and Render reach the app through their proxy on the VM's public interface, so they'd need `0.0.0.0`. Not supported on purpose.
+- `afconvert` is macOS-only; `ffmpeg -c:a aac` makes the same m4a. `_to_m4a` prefers `afconvert` when it exists, so Mac output is unchanged.
+- `HOME=/data` in the image puts every default path (`~/.config/anki-mcp`, `~/.local/share/anki-mcp`, Piper voices) on one volume, with no new env vars.
+- `docker compose run` allocates a TTY, so the interactive `ankiweb-setup`/`remote-setup` work through it (unlike Claude Code's `!` prefix).

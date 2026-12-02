@@ -1,0 +1,28 @@
+# The server only listens on 127.0.0.1, so it shares the Tailscale container's network and Tailscale Funnel
+# forwards https://anki.<tailnet>.ts.net to it. Guide: docs/hosting.md.
+services:
+  tailscale:
+    image: tailscale/tailscale:stable
+    hostname: anki
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SERVE_CONFIG: /config/serve.json
+    volumes:
+      - tailscale:/var/lib/tailscale
+      - ./deploy/serve.json:/config/serve.json:ro
+    restart: unless-stopped
+
+  anki-mcp:
+    build: .
+    network_mode: service:tailscale
+    depends_on: [tailscale]
+    environment:
+      ANKI_MCP_PUBLIC_URL: ${ANKI_MCP_PUBLIC_URL:?set it in .env, e.g. https://anki.tail1a2b.ts.net}
+    volumes:
+      - anki-data:/data
+    restart: unless-stopped
+
+volumes:
+  tailscale:
+  anki-data:

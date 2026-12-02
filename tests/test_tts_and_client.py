@@ -159,3 +159,14 @@ def test_random_voice_needs_two_plain_voices():
     for bad in ("random:es-MX", "random:", "random:es-MX,random:fr,de"):
         with pytest.raises(AnkiError, match="two or more"):
             tts.validate_voice(bad)
+
+
+@pytest.mark.skipif(not __import__("shutil").which("ffmpeg"), reason="needs ffmpeg")
+def test_m4a_uses_ffmpeg_without_afconvert(monkeypatch):
+    import io, wave
+    real = tts.shutil.which
+    monkeypatch.setattr(tts.shutil, "which", lambda name: None if name == "afconvert" else real(name))
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1), w.setsampwidth(2), w.setframerate(16000), w.writeframes(b"\0\0" * 1600)
+    assert b"ftyp" in tts._to_m4a(buf.getvalue(), ".wav")[:12]  # an MP4/M4A container

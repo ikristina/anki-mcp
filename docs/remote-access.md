@@ -2,7 +2,7 @@
 
 claude.ai **custom connectors** (Settings → Connectors) only talk to remote MCP servers over HTTPS, and they sign in with OAuth. `anki-mcp http` serves the same tools over Streamable HTTP, with a built-in single-user sign-in: the first time you connect, a page asks for your passphrase.
 
-It still runs on your Mac and still goes through AnkiConnect, so **the Mac must be awake**. If Anki is closed, the server opens it in the background and retries (unless Anki stops at its profile picker or an update dialog). To keep a plugged-in Mac awake: System Settings → Battery → Options → "Prevent automatic sleeping on power adapter when the display is off". A tunnel gives it a public HTTPS address, because the connector calls come from Anthropic's servers, not from your browser.
+It still runs on your Mac and still goes through AnkiConnect, so **the Mac must be awake** (to run it on a Linux server without desktop Anki instead, see [hosting.md](hosting.md)). If Anki is closed, the server opens it in the background and retries (unless Anki stops at its profile picker or an update dialog). To keep a plugged-in Mac awake: System Settings → Battery → Options → "Prevent automatic sleeping on power adapter when the display is off". A tunnel gives it a public HTTPS address, because the connector calls come from Anthropic's servers, not from your browser.
 
 ```
 claude.ai ──HTTPS──▶ tunnel (Tailscale Funnel / Cloudflare) ──▶ 127.0.0.1:8848 anki-mcp http ──▶ AnkiConnect :8765 ──▶ Anki

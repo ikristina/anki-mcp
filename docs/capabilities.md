@@ -2,7 +2,7 @@
 
 A plain-language map of what this server lets an agent do with your Anki collection, what it can't do yet, and what the design vocabulary means. **Whoever adds a capability updates this file in the same change.** Tool details are in the README table; this page is for "what's possible?".
 
-Last updated: 2026-12-01 (headless AnkiWeb backend, Phases 6.1–6.2; offline queue for `add_notes`; earlier: remote access over HTTPS for claude.ai connectors; `restyle_note_type`, `deck_options`, images, `full_sync_pending`; Index restyle: subdeck tag, phone fit).
+Last updated: 2026-12-01 (headless AnkiWeb backend, Phases 6.1–6.3 with Docker; offline queue for `add_notes`; earlier: remote access over HTTPS for claude.ai connectors; `restyle_note_type`, `deck_options`, images, `full_sync_pending`; Index restyle: subdeck tag, phone fit).
 
 ## Things you can say
 
@@ -50,7 +50,7 @@ The look of an existing type (CSS and template layout) can be changed without a 
 - **Images from a URL, and image occlusion**: images come from a local file only.
 - **Renaming or deleting decks**, merging decks.
 - **Full syncs**: deliberately refused; you do those by hand in Anki.
-- **Working when the Mac is off or asleep**: everything goes through the Anki desktop app (AnkiConnect). If Anki is merely closed, the server opens it in the background and retries (macOS; `ANKI_MCP_AUTOLAUNCH=0` turns that off). It can't get past Anki's profile picker or an update dialog; new notes then wait in the offline queue, but other tools fail. The queue lives on the Mac too, so it doesn't help while the Mac is asleep. Desktop-free use: the headless backend (`ANKI_BACKEND=ankiweb`, above) covers every tool except creating or converting note types and exporting decks.
+- **Working when the Mac is off or asleep**: everything goes through the Anki desktop app (AnkiConnect). If Anki is merely closed, the server opens it in the background and retries (macOS; `ANKI_MCP_AUTOLAUNCH=0` turns that off). It can't get past Anki's profile picker or an update dialog; new notes then wait in the offline queue, but other tools fail. The queue lives on the Mac too, so it doesn't help while the Mac is asleep. Desktop-free use: the headless backend (`ANKI_BACKEND=ankiweb`, above) covers every tool except creating or converting note types and exporting decks; on a Linux server in Docker: [hosting.md](hosting.md) (no `macos:` voices there).
 
 ## Designing a deck: the vocabulary
 
