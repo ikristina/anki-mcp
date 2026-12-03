@@ -4,7 +4,14 @@ Notable changes to anki-mcp, newest first. The format follows [Keep a Changelog]
 
 ## Unreleased
 
+### Changed
+- `restyle_note_type` accepts CSS-only edits on Yanki note types (`Yanki - Basic`, …), so Obsidian-synced cards can get a new look; their templates stay refused. Yanki's sync keeps the CSS (only its `yanki style` command resets it).
+- `update_notes` lets a `[sound:]` tag move to another field of the same note (e.g. from `Back` into a new `Audio` field); removing it from the note is still refused.
+
 ### Added
+- **`new-deck` skill**: designs a new deck by asking about the subject (for history: period, dates or culture; for any deck: goal and depth), the card content and the look (style and mood, e.g. hand-drawn Excalidraw), previews the cards at phone width, then creates the note type, deck and profile.
+- Example designs in `examples/note_types/`: `spanish-pimsleur.json`, `spanish-postcard.json`, `georgian.json`, and `yanki-terminal.css` (CSS for the Yanki types).
+- `create_note_type` takes `font_files` (or `font_files` in the definition file): fonts are stored in Anki's media as `_<name>` and sync to the phone. Bundled: the Virgil hand-drawn font (OFL) and the `SD Estimation` design in `examples/note_types/sd-estimation.json`.
 - **Headless backend, Phase 6.3: Docker.** A `Dockerfile` and `compose.yaml` run the headless backend behind `anki-mcp http` on any Linux box with Docker, reached through a Tailscale Funnel container that shares its network (the server still binds only `127.0.0.1`). The image has eSpeak, ffmpeg and Piper. Guide: [docs/hosting.md](docs/hosting.md).
 - Audio for `espeak:` and `piper:` voices works on Linux: without macOS's `afconvert`, it is compressed to m4a with `ffmpeg`.
 - **Headless backend, Phase 6.2: editing.** With `ANKI_BACKEND=ankiweb`, `update_notes`, `add_audio`, `delete_notes`, `move_cards`, `suspend_cards`, `deck_options` and `restyle_note_type` now work too. The sync after writes waits 3 s for the burst to end (one sync per batch, plus one at exit). Before `delete_notes` it always takes a fresh full backup (other writes use Anki's 30-minute backup interval). No tool can delete a deck, on either backend; a test enforces it. `anki-mcp ankiweb-download` replaces the server's copy with AnkiWeb's after a full-sync stop, with a backup first. Creating or converting note types and `export_deck` still need desktop Anki.

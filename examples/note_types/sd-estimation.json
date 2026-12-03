@@ -1,0 +1,18 @@
+{
+  "name": "SD Estimation",
+  "fields": [
+    "Front",
+    "Back"
+  ],
+  "font_files": [
+    "../fonts/Virgil.woff2"
+  ],
+  "templates": [
+    {
+      "name": "Card 1",
+      "front": "<div class=\"box q\">{{Front}}</div>",
+      "back": "{{FrontSide}}\n<hr id=answer>\n<div class=\"box a\">{{Back}}</div>"
+    }
+  ],
+  "css": "@font-face { font-family: 'Virgil'; src: url('_Virgil.woff2') format('woff2'); }\n.card { --ink: #1e1e1e; --paper: #fffdf7; --dot: #e3ddd0; --q: #d0ebff; --a: #ffffff; --mark: #ffec99; --note: #5c5f66; --shadow: #ffc9c9;\n  font-family: 'Virgil', 'Chalkboard SE', 'Comic Sans MS', cursive, sans-serif; font-size: 20px; line-height: 1.5; color: var(--ink);\n  background-color: var(--paper); background-image: radial-gradient(var(--dot) 1px, transparent 1px); background-size: 20px 20px; padding: 24px 16px; }\n.nightMode.card, .nightMode .card { --ink: #e8e6f0; --paper: #121212; --dot: #2a2a2a; --q: #1c3a57; --a: #1e1e1e; --mark: #ffd43b; --note: #a6a9b3; --shadow: #7a3b3b; }\n.box { max-width: 30em; margin: 0 auto; padding: 14px 18px; border: 2px solid var(--ink); border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px; box-shadow: 5px 6px 0 var(--shadow); }\n.q { background: var(--q); font-size: 22px; text-align: center; transform: rotate(-0.6deg); }\n.a { background: var(--a); text-align: left; transform: rotate(0.4deg); }\nhr#answer { border: 0; margin: 14px 0; }\n.a b { color: #1e1e1e; background: linear-gradient(100deg, transparent 1%, var(--mark) 3%, var(--mark) 97%, transparent 99%); padding: 0 .25em; border-radius: .4em .2em .5em .3em; }\n.a small { display: block; font-family: -apple-system, system-ui, sans-serif; font-size: 14px; color: var(--note); margin-top: 8px; overflow-wrap: anywhere; }\n@media (max-width: 480px) { .card { font-size: 18px; padding: 16px 10px; } .q { font-size: 20px; } .box { padding: 10px 12px; } }\n"
+}

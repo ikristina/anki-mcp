@@ -1,0 +1,67 @@
+---
+name: new-deck
+description: Design and create a new Anki deck or restyle an existing one. Use when the user wants a new deck, a new note type, or new card designs, or asks what a deck's cards should contain or look like. Asks about the topic, the card content and the look (mood, style) with options, previews the cards at phone width, then creates the note type, deck and profile.
+allowed-tools: mcp__anki__list_decks, mcp__anki__describe_deck, mcp__anki__list_note_types, mcp__anki__get_notes, mcp__anki__search_notes, mcp__anki__get_deck_profile, mcp__anki__set_deck_profile, mcp__anki__create_deck
+---
+
+# New deck: interview, preview, create
+
+The user decides by picking options, so every question goes through AskUserQuestion: 2–4 concrete options each,
+the recommended one first. Ask one round per step, up to 4 questions per round. Skip a question the request already
+answers.
+
+## 1. The topic
+
+Call `mcp__anki__list_decks` (does the deck or a near-duplicate exist?) and `mcp__anki__list_note_types` (could an
+existing type already fit?).
+
+Then ask what would change the cards for **this** subject. Language decks: hand the content side to `language-cards`
+conventions (direction, audio, typing, example sentences) and go straight to step 3. For any other subject, ask about
+scope, emphasis and purpose, in the subject's own terms. Examples:
+
+| Subject | Questions worth asking |
+|---|---|
+| History | Which period and region? Dates-heavy or causes and culture? Events, people or both? |
+| Geography | Capitals, flags, maps or physical features? Which continents? |
+| Science / medicine | Definitions, mechanisms, formulas or diagrams? Exam syllabus or general? |
+| Art / music | Recognise works from images or audio? Artist, period, movement? |
+| Technical / interview prep | Numbers to estimate with, concepts, or trade-offs? (Tech notes the user keeps in Obsidian go through `flashcards` instead.) |
+
+Always ask the **goal** (an exam on a date, interview prep, curiosity) and the **depth** (a few dozen key cards or
+broad coverage); they set how much each card holds.
+
+Done when you can say in one sentence what a card asks and what its answer contains.
+
+## 2. The content
+
+Propose fields and card types from that sentence, using the vocabulary in `docs/capabilities.md` ("Designing a deck").
+Ask only where there's a real choice: one direction or both, typing, an image field, a short "why / context" line on
+the back. Plain front/back is a fine answer; then the new note type just has `Front` and `Back`.
+
+Done when fields and card templates are fixed.
+
+## 3. The look
+
+Ask about **mood and style**, not font sizes. Read [styles.md](styles.md) for the style recipes and the questions.
+
+## 4. Preview
+
+Write a preview HTML file in the scratchpad: the CSS, then 2 sample cards rendered with the templates (one typical,
+one the longest the deck will have), in light and night mode, each at 375px width (phone) and 700px (desktop). Give
+the user its full absolute path to open in a browser. Check for horizontal scroll and for a back taller than about
+650px at 375px; if there is either, shrink spacing in a `@media (max-width: 480px)` rule.
+
+Done when the user says the look is right. Each change request means a new preview.
+
+## 5. Create
+
+1. Write the definition JSON (name, fields, templates, css, optional `font_files`) in the scratchpad and call
+   `mcp__anki__create_note_type` with `definition_file`, dry run. Show the plan.
+2. Adding a note type forces a one-way full sync: ask the user to sync the phone and desktop first. Once they confirm,
+   call it again with `dry_run=False, confirm_all_devices_synced=True`, then pass on its `next` steps.
+3. `mcp__anki__create_deck`, then `mcp__anki__set_deck_profile` with the note type, field descriptions, tags and the
+   conventions from steps 1–2, so later card adding follows them.
+4. Existing notes that should move to the new type go through `convert_notes`, only after the user agreed to that
+   plan; it enforces its own backup and trial batch.
+
+Done when the note type, deck and profile exist and the user knows which manual sync steps remain.

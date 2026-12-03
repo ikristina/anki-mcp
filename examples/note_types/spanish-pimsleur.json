@@ -1,0 +1,21 @@
+{
+  "name": "Spanish Pimsleur",
+  "fields": [
+    "Front",
+    "Back",
+    "Audio"
+  ],
+  "templates": [
+    {
+      "name": "Card 1",
+      "front": "<div class=\"page\"><div class=\"label\">{{Subdeck}}</div><div class=\"es\">{{Front}}</div>{{#Audio}}<div class=\"snd\">{{Audio}}</div>{{/Audio}}</div>",
+      "back": "<div class=\"page\"><div class=\"label\">{{Subdeck}}</div><div class=\"es\">{{Front}}</div>{{#Audio}}<div class=\"snd\">{{Audio}}</div>{{/Audio}}<hr id=\"answer\"><div class=\"en\">{{Back}}</div></div>"
+    },
+    {
+      "name": "Card 2",
+      "front": "<div class=\"page\"><div class=\"label\">{{Subdeck}}</div><div class=\"en\">{{Back}}</div></div>",
+      "back": "<div class=\"page\"><div class=\"label\">{{Subdeck}}</div><div class=\"en\">{{Back}}</div><hr id=\"answer\"><div class=\"es\">{{Front}}</div>{{#Audio}}<div class=\"snd\">{{Audio}}</div>{{/Audio}}</div>"
+    }
+  ],
+  "css": "html, body { margin: 0; padding: 0; }\n*, *::before, *::after { box-sizing: border-box; }\n.card { --paper: #fbf5e9; --ink: #2b2118; --soft: #7d6b57; --rule: #eadfca; --margin: #d9826a; --accent: #c4572e; --sun: #e3a72f;\n  font-family: Georgia, 'Iowan Old Style', ui-serif, serif; font-size: 20px; line-height: 1.45; color: var(--ink); text-align: left;\n  background-color: var(--paper);\n  background-image: linear-gradient(90deg, transparent 30px, var(--margin) 30px, var(--margin) 31px, transparent 31px),\n                    repeating-linear-gradient(transparent 0 31px, var(--rule) 31px 32px);\n  min-height: 100vh; margin: 0; padding: 22px 20px 28px 46px; overflow-wrap: anywhere; }\n.nightMode.card, .nightMode .card { --paper: #1c1813; --ink: #f1e8d8; --soft: #b3a38d; --rule: #2c261e; --margin: #7a3e2d; --accent: #e8825a; --sun: #f0bd55; }\n.page { max-width: 32rem; }\n.label { font-variant: small-caps; letter-spacing: .12em; font-size: 14px; color: var(--accent); margin-bottom: 18px; }\n.label::after { content: \"\"; display: inline-block; width: 7px; height: 7px; margin-left: 8px; border-radius: 50%; background: var(--sun); vertical-align: middle; }\n.es { font-size: 1.45em; line-height: 1.3; font-weight: 600; }\n.en { font-size: 1em; font-style: italic; color: var(--soft); }\nhr#answer { border: 0; border-top: 2px solid var(--accent); width: 44px; margin: 18px 0; }\n.snd { margin-top: 12px; }\n.replay-button svg { width: 34px; height: 34px; }\n.replay-button svg circle { fill: var(--accent); stroke: var(--accent); }\n.replay-button svg path { fill: var(--paper); stroke: var(--paper); }\n@media (max-width: 480px) { .card { font-size: 18px; padding: 18px 14px 24px 42px; } }\n"
+}

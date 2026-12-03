@@ -1,0 +1,25 @@
+html, body { margin: 0; padding: 0; }
+*, *::before, *::after { box-sizing: border-box; }
+.card { --bg: #1e2127; --panel: #252931; --ink: #c9ced6; --soft: #7f8794; --accent: #7fb4ca; --mark: #d8b77a; --line: #343944;
+  font-family: -apple-system, 'Segoe UI', system-ui, sans-serif; font-size: 18px; line-height: 1.55; color: var(--ink); text-align: left;
+  background: var(--bg); min-height: 100vh; margin: 0; padding: 18px 18px 28px; overflow-wrap: anywhere; }
+.yanki { max-width: 44rem; margin: 0 auto; }
+.yanki.front > p:first-child { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 1.05em; line-height: 1.45; color: #e3e7ee; }
+.yanki.front > p:first-child::before { content: "❯ "; color: var(--accent); }
+.yanki.front strong { font-weight: 600; }
+.yanki.back strong { color: var(--mark); font-weight: 600; }
+.yanki a { color: var(--accent); }
+.yanki code { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: .88em; }
+.yanki :not(pre) > code { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: .05em .35em; }
+.yanki pre { background: #16181d !important; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; font-size: 15px; line-height: 1.5; }
+.yanki pre.shiki, .yanki pre.shiki span { color: var(--shiki-dark) !important; }
+.yanki ul, .yanki ol { padding-left: 1.3em; }
+.yanki li::marker { color: var(--accent); }
+.yanki table { border-collapse: collapse; font-size: .9em; display: block; overflow-x: auto; }
+.yanki th, .yanki td { border: 1px solid var(--line); padding: 4px 8px; }
+.yanki th { background: var(--panel); color: #e3e7ee; }
+.yanki blockquote { margin: 0; padding: 2px 12px; border-left: 3px solid var(--accent); color: var(--soft); }
+.yanki img { max-width: 100%; }
+hr#answer { border: 0; border-top: 1px dashed var(--line); margin: 16px 0; }
+.cloze { color: var(--mark); font-weight: 600; }
+@media (max-width: 480px) { .card { font-size: 17px; padding: 14px 12px 22px; } .yanki pre { font-size: 13px; padding: 10px; } }

@@ -1,0 +1,21 @@
+{
+  "name": "Spanish Postcard",
+  "fields": [
+    "Front",
+    "Back",
+    "Audio"
+  ],
+  "templates": [
+    {
+      "name": "Card 1",
+      "front": "<div class=\"post\"><div class=\"stamp\">ES ✉</div><div class=\"es\">{{Front}}</div>{{#Audio}}<div class=\"snd\">{{Audio}}</div>{{/Audio}}</div>",
+      "back": "<div class=\"post\"><div class=\"stamp\">ES ✉</div><div class=\"es\">{{Front}}</div>{{#Audio}}<div class=\"snd\">{{Audio}}</div>{{/Audio}}<hr id=\"answer\"><div class=\"en\">{{Back}}</div></div>"
+    },
+    {
+      "name": "Card 2",
+      "front": "<div class=\"post\"><div class=\"stamp\">ES ✉</div><div class=\"en\">{{Back}}</div></div>",
+      "back": "<div class=\"post\"><div class=\"stamp\">ES ✉</div><div class=\"en\">{{Back}}</div><hr id=\"answer\"><div class=\"es\">{{Front}}</div>{{#Audio}}<div class=\"snd\">{{Audio}}</div>{{/Audio}}</div>"
+    }
+  ],
+  "css": "html, body { margin: 0; padding: 0; }\n*, *::before, *::after { box-sizing: border-box; }\n.card { --bg: #e9f2f7; --post: #ffffff; --ink: #12313f; --soft: #5f7a87; --sea: #0b5f86; --sea2: #e04f3a; --sun: #f2c14e;\n  font-family: 'Avenir Next', -apple-system, system-ui, sans-serif; font-size: 20px; line-height: 1.4; color: var(--ink); text-align: left;\n  background: var(--bg); min-height: 100vh; margin: 0; padding: 22px 14px; overflow-wrap: anywhere; }\n.nightMode.card, .nightMode .card { --bg: #0b161d; --post: #13232d; --ink: #e4eff4; --soft: #93aebb; --sea: #6cc3e8; --sea2: #f07a66; --sun: #f2c14e; }\n.post { position: relative; max-width: 32rem; margin: 0 auto; padding: 26px 22px 22px; background: var(--post);\n  border: 8px solid transparent; border-radius: 6px;\n  border-image: repeating-linear-gradient(135deg, var(--sea) 0 12px, var(--post) 12px 18px, var(--sea2) 18px 30px, var(--post) 30px 36px) 8;\n  box-shadow: 0 6px 18px rgba(11, 95, 134, .15); }\n.stamp { position: absolute; top: 10px; right: 10px; padding: 6px 8px 5px; font-size: 12px; font-weight: 700; letter-spacing: .1em;\n  color: var(--sea); background: var(--sun); border: 2px dashed var(--post); outline: 2px solid var(--sun); transform: rotate(4deg); }\n.nightMode .stamp { color: #13232d; }\n.es { font-size: 1.45em; line-height: 1.3; font-weight: 600; color: var(--sea); padding-right: 52px; }\n.en { font-size: 1em; color: var(--soft); padding-right: 52px; }\nhr#answer { border: 0; border-top: 2px dotted var(--soft); margin: 18px 0; }\n.snd { margin-top: 12px; }\n.replay-button svg { width: 34px; height: 34px; }\n.replay-button svg circle { fill: var(--sea); stroke: var(--sea); }\n.replay-button svg path { fill: var(--post); stroke: var(--post); }\n@media (max-width: 480px) { .card { font-size: 18px; padding: 14px 10px; } .post { padding: 22px 16px 18px; } }\n"
+}

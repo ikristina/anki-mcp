@@ -774,9 +774,12 @@ def test_restyle_refuses_bad_edits_before_writing(anki, edit, msg):
     assert "updateModelStyling" not in anki.calls and "updateModelTemplates" not in anki.calls
 
 
-def test_restyle_refuses_yanki_note_types(anki):
-    with pytest.raises(AnkiError, match="Yanki"):
-        restyle_note_type("Yanki - Basic", [BASIC_CSS])
+def test_restyle_takes_only_css_for_yanki_note_types(anki):
+    with pytest.raises(AnkiError, match="only their CSS"):
+        restyle_note_type("Yanki - Basic", [LookEdit(card="Card 1", side="front", new="{{Front}}!")], dry_run=False)
+    assert "updateModelTemplates" not in anki.calls
+    out = restyle_note_type("Yanki - Basic", [LookEdit(new=".card { color: #ccc; }")], dry_run=False)
+    assert anki.css["Yanki - Basic"] == ".card { color: #ccc; }" and "yanki style" in out["note"]
 
 
 # --- full_sync_pending -------------------------------------------------------------------------------------------
@@ -893,3 +896,28 @@ def test_no_code_can_delete_a_deck():
     src = "".join(f.read_text() for f in Path(server.__file__).parent.glob("*.py"))
     for call in ("deleteDecks", "decks.remove", "remove_deck", "decks.rem("):
         assert call not in src, f"{call} found: deleting decks is not allowed (AGENTS.md)"
+
+
+SD_ESTIMATION = str(_Path(ENGLISH_VOCAB).parent / "sd-estimation.json")
+
+
+def test_create_note_type_stores_the_definitions_fonts_as_underscore_media(anki):
+    out = server.create_note_type(definition_file=SD_ESTIMATION)
+    assert out["fonts"] == ["_Virgil.woff2"] and "warning" not in out and "_Virgil.woff2" not in anki.media
+    server.create_note_type(definition_file=SD_ESTIMATION, dry_run=False, confirm_all_devices_synced=True)
+    assert anki.media["_Virgil.woff2"] and anki.created_model["name"] == "SD Estimation"
+
+
+def test_create_note_type_rejects_non_font_files_and_warns_on_unused_fonts(anki, tmp_path):
+    with pytest.raises(AnkiError, match="not a .woff2"):
+        server.create_note_type(**SIMPLE, font_files=[SD_ESTIMATION])
+    font = tmp_path / "Hand.ttf"
+    font.write_bytes(b"x")
+    assert "_Hand.ttf" in server.create_note_type(**SIMPLE, font_files=[str(font)])["warning"]
+
+
+def test_update_notes_can_move_a_sound_tag_to_another_field(anki):
+    nid = _note_id(anki, "Languages::Latin", "Puella rosam amat.")
+    tag = anki.notes[nid]["fields"]["Audio"]
+    r = update_notes([NoteUpdate(note_id=nid, fields={"Audio": "", "Back": "The girl loves the rose. " + tag})], dry_run=False)
+    assert r["summary"] == {"updated": 1} and tag in anki.notes[nid]["fields"]["Back"]

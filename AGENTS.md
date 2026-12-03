@@ -24,7 +24,7 @@ Run `pytest` after every change to `src/`, and the smoke test too when Anki is a
 - `src/anki_mcp/client.py`: AnkiConnect HTTP client and `AnkiError`
 - `src/anki_mcp/profiles.py`: deck profiles, a JSON file at `~/.config/anki-mcp/profiles.json` (`ANKI_MCP_PROFILES` overrides it; tests point it at a tmp dir)
 - `examples/profiles.json`: a sample of the maintainer's real profiles (not kept in sync)
-- `examples/note_types/english-vocab.json`: the English Vocab note type design (fields, two card templates, paper-style CSS) for `create_note_type(definition_file=…)`
+- `examples/note_types/`: note type designs for `create_note_type(definition_file=…)`: `english-vocab.json` (paper style, two cards), `sd-estimation.json` (hand-drawn, uses `examples/fonts/Virgil.woff2`, OFL licence beside it), `spanish-pimsleur.json` (warm notebook), `spanish-postcard.json` (airmail postcard), `georgian.json` (calligraphy, typed transliteration + Meaning); `yanki-terminal.css` is CSS only, for `restyle_note_type` on the Yanki types
 - `src/anki_mcp/telemetry.py`: OpenTelemetry spans, metrics and logs (API-only, no-op until `setup()` finds an OTLP endpoint; SDK/exporter in the `otel` extra)
 - `src/anki_mcp/rag.py`: optional semantic index (Redis 8 vectors + fastembed, `rag` extra, `anki-mcp-index` entry point). Heavy imports are lazy; only this module's functions may fail when Redis is down, never the existing tools
 - `src/anki_mcp/remote.py`: `anki-mcp http` / `remote-setup` / `remote-revoke`: Streamable HTTP + a single-user OAuth authorization server (passphrase login page) for claude.ai connectors. State in `~/.config/anki-mcp/remote.json` (`ANKI_MCP_REMOTE_STATE`). Guide: `docs/remote-access.md`
@@ -35,7 +35,7 @@ Run `pytest` after every change to `src/`, and the smoke test too when Anki is a
 - `scripts/rag_eval.py`: read-only embedding-model comparison (recall@5, MRR) on query sets derived from the real collection; output in gitignored `evals/retrieval/`
 - `scripts/otel_traffic.py`: random read-only/dry-run tool traffic with OTLP export on, to fill Grafana (see docs/observability.md)
 - `evals/`: agent evals. `run.py` runs `claude -p` per case in an isolated temp dir and scores the tool calls (`cases.py`); `fake_server.py` (the server on `FakeAnki`) and `fake_obsidian.py` (record-only Obsidian stub) are the only MCP servers it loads. `--rescore` re-applies changed checks to stored runs. Results: `docs/evals.md`
-- `.claude/skills/`: `flashcards` (routes technical cards to Obsidian/Yanki) and `language-cards` (vocab + audio)
+- `.claude/skills/`: `flashcards` (routes technical cards to Obsidian/Yanki), `language-cards` (vocab + audio) and `new-deck` (interview about topic, content and look, phone preview, then create; style recipes in its `styles.md`)
 - `docs/capabilities.md`: what the user can ask for, what isn't possible yet, design vocabulary. **Update it in the same change as any new or changed tool.**
 - `LEARNINGS.md`: design notes and gotchas. **Append to it** whenever you learn something non-obvious.
 - `CHANGELOG.md`: user-visible changes, newest first. **Add an entry under `## Unreleased`** in the same change as any new tool, behavior change or fix.

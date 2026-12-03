@@ -922,7 +922,7 @@ def update_notes(
     """Edit fields of EXISTING notes and/or add tags, e.g. tidy notes the user typed on their phone.
 
     Read the notes with get_notes(raw=True) first, so formatting and [sound:] tags aren't lost. Refused per note:
-    Yanki notes (Obsidian would overwrite them), unknown fields, and edits that would remove a [sound:] tag
+    Yanki notes (Obsidian would overwrite them), unknown fields, and edits that would remove a [sound:] tag from the note (moving it to another field is fine)
     (audio is only added, via add_audio). Changed notes get the tag 'mcp-edited'. Review history is untouched.
     Dry run by default: show the user the old -> new diff, then call again with dry_run=False.
     `image` appends a local picture to a field (stored in Anki's media folder on the real run).
@@ -956,10 +956,11 @@ def update_notes(
                 image = None
             else:
                 new[u.image.field] = base + img
-        lost = [f for f, v in new.items() if set(_SOUND_RE.findall(n["fields"][f]["value"])) - set(_SOUND_RE.findall(v))]
+        after = {f: new.get(f, x["value"]) for f, x in n["fields"].items()}  # moving a tag to another field is fine
+        lost = sorted({s for x in n["fields"].values() for s in _SOUND_RE.findall(x["value"])} - {s for v in after.values() for s in _SOUND_RE.findall(v)})
         if lost:
-            results.append({"note_id": u.note_id, "status": "error", "error": f"Would remove audio from {lost}. "
-                            "Keep the [sound:...] tag in the new value (read it with get_notes(raw=True))."})
+            results.append({"note_id": u.note_id, "status": "error", "error": f"Would remove audio {lost} from the note. "
+                            "Keep each [sound:...] tag in some field (read them with get_notes(raw=True))."})
             continue
         tags = [t for t in u.add_tags if t not in n["tags"]]
         if not new and not tags:
@@ -1321,7 +1322,8 @@ def create_note_type(
     fields: Annotated[list[str] | None, Field(description="Field names in order. The first is the one Anki uses for its duplicate check.")] = None,
     templates: Annotated[list[CardTemplate] | None, Field(description="One entry per card type the note produces.")] = None,
     css: Annotated[str | None, Field(description="Styling shared by every card of this type.")] = None,
-    definition_file: Annotated[str | None, Field(description="Absolute path to a JSON file with name, fields, templates, css (see examples/note_types/english-vocab.json). Other arguments override it.")] = None,
+    definition_file: Annotated[str | None, Field(description="Absolute path to a JSON file with name, fields, templates, css and optional font_files (paths relative to the file); see examples/note_types/. Other arguments override it.")] = None,
+    font_files: Annotated[list[str] | None, Field(description="Absolute paths to font files (.woff2, .woff, .ttf, .otf) the CSS uses. Each is stored in Anki's media as '_<filename>' (it syncs to the phone like audio); reference it in the CSS as @font-face { src: url('_<filename>') }.")] = None,
     dry_run: Annotated[bool, Field(description="Default True: validate and show the plan. Set False to create.")] = True,
     confirm_all_devices_synced: Annotated[bool, Field(description="Only True once the user confirmed that every device is fully synced.")] = False,
 ) -> dict:
@@ -1344,6 +1346,11 @@ def create_note_type(
     fields = fields if fields is not None else spec.get("fields")
     css = css if css is not None else spec.get("css", "")
     tpls = [t.model_dump() for t in templates] if templates else [CardTemplate(**t).model_dump() for t in spec.get("templates", [])]
+    fonts = [Path(f).expanduser() for f in font_files] if font_files is not None else [path.parent / f for f in spec.get("font_files", [])]
+    for f in fonts:
+        if f.suffix.lower() not in {".woff2", ".woff", ".ttf", ".otf"} or not f.is_file():
+            raise AnkiError(f"Font file {str(f)!r} is missing or not a .woff2/.woff/.ttf/.otf file. Give absolute paths to font files.")
+    font_names = {f: f.name if f.name.startswith("_") else "_" + f.name for f in fonts}
     if not name or not fields or not tpls:
         raise AnkiError("A note type needs a name, fields and at least one card template: pass them, or definition_file.")
     if any(not f.strip() or any(c in f for c in ':{}"') for f in fields) or len(set(fields)) != len(fields):
@@ -1363,6 +1370,10 @@ def create_note_type(
                 raise AnkiError(f"Template '{t['name']}' {side} uses unknown placeholders {unknown}. Fields: {fields} (also {sorted(_SPECIAL_REFS)}).")
         plan.append({"name": t["name"], "front_uses": sorted(_template_refs(t["front"]) & set(fields)), "back_uses": sorted(_template_refs(t["back"]) & set(fields))})
     out: dict = {"dry_run": dry_run, "name": name, "fields": fields, "templates": plan, "css_chars": len(css)}
+    if font_names:
+        out["fonts"] = sorted(font_names.values())
+        if missing := [n for n in out["fonts"] if n not in css]:
+            out["warning"] = f"The CSS never mentions {missing}; reference each as url('{missing[0]}') in an @font-face rule."
     if dry_run:
         out["next"] = ("Show the user this plan. Adding a note type most likely forces a one-way full sync, so ask them to sync every device "
                        "first, then call again with dry_run=False and confirm_all_devices_synced=True.")
@@ -1371,6 +1382,8 @@ def create_note_type(
         raise AnkiError("Refusing to create the note type until the user confirms every device is fully synced: adding it most likely forces a "
                         "one-way full sync. Ask them to sync the phone and the desktop, wait for it to finish, then call again with "
                         "confirm_all_devices_synced=True.")
+    for f, n in font_names.items():
+        invoke("storeMediaFile", filename=n, data=base64.b64encode(f.read_bytes()).decode())
     invoke("createModel", modelName=name, inOrderFields=fields,
            cardTemplates=[{"Name": t["name"], "Front": t["front"], "Back": t["back"]} for t in tpls], css=css, isCloze=False)
     log.info("created note type %s (%d fields, %d templates)", name, len(fields), len(tpls))
@@ -1416,10 +1429,13 @@ def restyle_note_type(
     Not a schema change: normal sync, notes and review history untouched. It can't add, remove or rename cards or
     fields. The look belongs to the note type, so it changes every deck using it: `decks` lists them, tell the user.
     Dry run by default: show the user the diff, then call again with dry_run=False. The old CSS and templates are
-    saved to `backup` first; to undo, restyle again with the backup's text. Yanki note types are refused.
+    saved to `backup` first; to undo, restyle again with the backup's text. Yanki note types ('Yanki - ...') take CSS
+    edits only: their templates belong to the Yanki Obsidian plugin.
     """
-    if note_type.startswith("Yanki"):
-        raise AnkiError("Yanki note types belong to the Yanki Obsidian plugin, which can rewrite them. Leave them alone.")
+    yanki = note_type.startswith("Yanki")
+    if yanki and any(e.card for e in edits):
+        raise AnkiError("Yanki note types' card templates belong to the Yanki Obsidian plugin; only their CSS can be restyled. "
+                        "Drop the template edits (style the HTML Yanki generates through CSS: .yanki, .front, .back, pre.shiki).")
     names = invoke("modelNames")
     if note_type not in names:
         raise AnkiError(f"Note type '{note_type}' does not exist. Similar: {difflib.get_close_matches(note_type, names, n=5, cutoff=0.5) or 'none'}. Use list_note_types.")
@@ -1471,6 +1487,8 @@ def restyle_note_type(
     log.info("restyled note type %s (%s)", note_type, ", ".join(diff))
     out.update({"backup": str(backup), "full_sync_pending": _full_sync_pending(),
                 "note": "Restyled. A normal sync carries it to the phone. Reopen a card or preview in Anki to see it."})
+    if yanki:
+        out["note"] += " Yanki's normal sync keeps this CSS; its `yanki style` command (or a future Yanki that regenerates its note types) would reset it: restyle again from the backup."
     return out
 
 

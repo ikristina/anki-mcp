@@ -15,8 +15,8 @@ Last updated: 2026-12-01 (headless AnkiWeb backend, Phases 6.1–6.3 with Docker
 | "What am I forgetting most?" | Your most-lapsed cards, optionally per deck | `get_weak_cards` |
 | "Fix / reword these cards", "add a tag" | Edits fields and tags, shows an old → new diff first | `update_notes` |
 | "Voice the cards that have no audio" | Backfills pronunciation on existing notes | `add_audio` |
-| "Make a new note type: these fields, these card types, this look" | Creates it from a design (see `examples/note_types/english-vocab.json`); needs a full sync afterwards | `create_note_type` |
-| "Make deck X's cards dark / bigger / move the audio button" | Patches the note type's CSS or card HTML; shows a diff and which decks share the look; backs up the old one. Normal sync | `list_note_types(full=True)`, `restyle_note_type` |
+| "Make a new note type: these fields, these card types, this look" | Creates it from a design (see `examples/note_types/`); bundles fonts the CSS uses (`font_files`, stored as `_name` media, synced to the phone); needs a full sync afterwards. The `new-deck` skill asks about topic, content and look and previews at phone width first | `create_note_type` |
+| "Make deck X's cards dark / bigger / move the audio button" | Patches the note type's CSS or card HTML (Yanki note types: CSS only, Yanki keeps it); shows a diff and which decks share the look; backs up the old one. Normal sync | `list_note_types(full=True)`, `restyle_note_type` |
 | "Show me 10 new cards a day in deck X" | Reads or sets new cards/day and reviews/day; warns when other decks share the same options preset | `deck_options` |
 | "Add this picture to the card" | Attaches a local image file to a field of a new or existing note | `add_notes`, `update_notes` (`image`) |
 | "Stop showing me new cards in deck X" / "pause deck X" | Suspends the deck's never-studied cards (`is:new`) or all its cards; undo restores them, gradually if you like | `suspend_cards` |
@@ -68,7 +68,7 @@ Pick these when asking for a new deck. Each one maps to note type fields and car
 
 **Audio**: always generated when adding, optional, or none. If cards depend on it (listening), adding must not skip it.
 
-**Look**: dark or light, minimal or colourful, font size, how much shows on the front, and where the audio button sits. This is styling on the note type, shared by every card of that type.
+**Look**: style (hand-drawn/Excalidraw, paper, minimal, terminal, index card), mood (playful, calm, warm, high contrast), what the answer highlights, dark or light, font size, how much shows on the front, and where the audio button sits. This is styling on the note type, shared by every card of that type.
 
 ## Where things live
 
