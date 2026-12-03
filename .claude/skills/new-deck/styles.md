@@ -20,6 +20,7 @@ Night mode is always included: every recipe sets colours as CSS variables on `.c
 | Paper / notebook | serif (Georgia, `ui-serif`) | cream background, thin rules, small caps labels | `examples/note_types/english-vocab.json` |
 | Postcard / travel | `Avenir Next`, system sans | airmail stripe border, tilted stamp, sea blue and sun yellow | `examples/note_types/spanish-postcard.json` |
 | Calligraphy page | old-style serif, large script font for the letters | cream page, two writing guide lines behind the script, deep red accent | `examples/note_types/georgian.json` |
+| Product console (e.g. AWS) | system sans | dark top bar with breadcrumb, white rounded panels on light grey, one brand accent | `examples/note_types/aws-console.json` |
 | Minimal | system sans (`-apple-system, system-ui`) | no boxes, lots of white space, one accent colour | write from scratch |
 | Terminal | `ui-monospace, Menlo` | dark background, green or amber text, `>` prompt before the front | `examples/note_types/yanki-terminal.css` (calm dark IDE, muted amber and blue, keeps Shiki code colours) |
 | Index card | system sans | white card with a red top rule and blue lines, on a grey background | write from scratch |

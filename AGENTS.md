@@ -24,7 +24,7 @@ Run `pytest` after every change to `src/`, and the smoke test too when Anki is a
 - `src/anki_mcp/client.py`: AnkiConnect HTTP client and `AnkiError`
 - `src/anki_mcp/profiles.py`: deck profiles, a JSON file at `~/.config/anki-mcp/profiles.json` (`ANKI_MCP_PROFILES` overrides it; tests point it at a tmp dir)
 - `examples/profiles.json`: a sample of the maintainer's real profiles (not kept in sync)
-- `examples/note_types/`: note type designs for `create_note_type(definition_file=…)`: `english-vocab.json` (paper style, two cards), `sd-estimation.json` (hand-drawn, uses `examples/fonts/Virgil.woff2`, OFL licence beside it), `spanish-pimsleur.json` (warm notebook), `spanish-postcard.json` (airmail postcard), `georgian.json` (calligraphy, typed transliteration + Meaning); `yanki-terminal.css` is CSS only, for `restyle_note_type` on the Yanki types
+- `examples/note_types/`: note type designs for `create_note_type(definition_file=…)`: `english-vocab.json` (paper style, two cards), `sd-estimation.json` (hand-drawn, uses `examples/fonts/Virgil.woff2`, OFL licence beside it), `spanish-pimsleur.json` (warm notebook), `spanish-postcard.json` (airmail postcard), `georgian.json` (calligraphy, typed transliteration + Meaning); `aws-console.json` (CSS + templates per note type for `restyle_note_type`: AWS-console bar and panels) and `yanki-terminal.css` (CSS only), for the Yanki types
 - `src/anki_mcp/telemetry.py`: OpenTelemetry spans, metrics and logs (API-only, no-op until `setup()` finds an OTLP endpoint; SDK/exporter in the `otel` extra)
 - `src/anki_mcp/rag.py`: optional semantic index (Redis 8 vectors + fastembed, `rag` extra, `anki-mcp-index` entry point). Heavy imports are lazy; only this module's functions may fail when Redis is down, never the existing tools
 - `src/anki_mcp/remote.py`: `anki-mcp http` / `remote-setup` / `remote-revoke`: Streamable HTTP + a single-user OAuth authorization server (passphrase login page) for claude.ai connectors. State in `~/.config/anki-mcp/remote.json` (`ANKI_MCP_REMOTE_STATE`). Guide: `docs/remote-access.md`
@@ -43,7 +43,7 @@ Run `pytest` after every change to `src/`, and the smoke test too when Anki is a
 - `docs/building-a-tts-voice.md`: making a TTS voice for a language with no good free one (the Latin Piper voice + a general recipe)
 - `docs/observability.md`: OpenTelemetry how-to (viewing anki-mcp's telemetry; adding OTel to any MCP server)
 - `ROADMAP.md`: planned headless / AnkiWeb-sync work
-- `Dockerfile`, `compose.yaml`, `deploy/serve.json`: the headless backend behind `anki-mcp http` on Linux, with a Tailscale Funnel container sharing its network. Guide: `docs/hosting.md`
+- `Dockerfile`, `compose.yaml`, `deploy/serve.json`: the headless backend behind `anki-mcp http` on Linux, with a Tailscale Funnel container sharing its network. Guide: `docs/hosting.md`; on an old laptop with Ubuntu, plus moving off a cloud VM: `docs/home-server.md`
 - `docs/phase-6-spike.md`: Phase 6.0 research (official `anki` package vs fastanki, AnkiWeb terms, the spike plan)
 
 ## Rules

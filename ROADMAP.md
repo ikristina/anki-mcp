@@ -176,6 +176,6 @@ In MCP the server does **retrieval only**. The agent is the generator, so no LLM
 
 ## Later / maybe
 
-- Move the headless server from Google Cloud to a home server, once there is one. Same `compose.yaml`; no code change. Free the Tailscale name first (delete the old `anki` node in the admin console) so the URL, and with it the connector, stays the same. Then copy the `anki-data` volume across, or start empty and re-run `ankiweb-setup` and `remote-setup`.
+- Move the headless server from Google Cloud to a home server, once there is one. Same `compose.yaml`; no code change. Free the Tailscale name first (delete the old `anki` node in the admin console) so the URL, and with it the connector, stays the same. Then copy the `anki-data` volume across, or start empty and re-run `ankiweb-setup` and `remote-setup`. Steps: [docs/home-server.md](docs/home-server.md).
 - PyPI release under a distinct name (`anki-mcp` is taken).
 - Better Latin voice if one appears (Google `la`, Microsoft, and Meta MMS were all rejected; see LEARNINGS.md).

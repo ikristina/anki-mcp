@@ -1,0 +1,37 @@
+{
+  "css": "html, body { margin: 0; padding: 0; }\n*, *::before, *::after { box-sizing: border-box; }\n.card { --bg: #f2f3f3; --panel: #ffffff; --ink: #16191f; --soft: #5f6b7a; --line: #d5dbdb; --bar: #232f3e; --bar-ink: #d5dbdb;\n  --accent: #ec7211; --link: #0972d3; --code: #f4f4f4; --hl: #fdf1e6;\n  font-family: 'Amazon Ember', 'Helvetica Neue', -apple-system, system-ui, sans-serif; font-size: 19px; line-height: 1.5;\n  color: var(--ink); text-align: left; background: var(--bg); min-height: 100vh; margin: 0; padding: 0 0 24px; overflow-wrap: anywhere; }\n.nightMode.card, .nightMode .card { --bg: #0f1b2a; --panel: #192534; --ink: #d1d5db; --soft: #8d99a8; --line: #414d5c; --bar: #0b1420;\n  --bar-ink: #b6bec9; --accent: #f89256; --link: #539fe5; --code: #0f1b2a; --hl: #2a2a26; }\n.bar { display: flex; align-items: center; gap: 10px; background: var(--bar); color: var(--bar-ink); padding: 9px 16px; font-size: 13px; }\n.logo { font-weight: 700; letter-spacing: .02em; color: #fff; position: relative; padding-bottom: 3px; }\n.logo::after { content: \"\"; position: absolute; left: 0; right: 4px; bottom: 0; height: 2px; border-radius: 0 0 6px 6px; background: var(--accent); }\n.crumb { color: var(--bar-ink); }\n.crumb b { font-weight: 400; color: #fff; }\n.panel { max-width: 40rem; margin: 16px auto 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px;\n  padding: 18px 18px 20px; margin-left: 14px; margin-right: 14px; }\n@media (min-width: 700px) { .panel { margin-left: auto; margin-right: auto; } }\n.q > b:first-child, .label { display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;\n  color: var(--soft); border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; margin-right: 6px; vertical-align: 2px; }\n.label { margin-bottom: 10px; }\n.a { color: var(--ink); }\n.a b, .a strong { color: var(--accent); font-weight: 600; }\n.svc { font-size: 1.35em; font-weight: 700; color: var(--link); }\n.effect { font-size: 1.1em; font-weight: 600; }\n.how .highlight, .how pre { background: var(--code) !important; color: var(--ink); }\n.how center { text-align: left; }\n.how table, .how tbody, .how tr, .how td { display: block; border: 0; padding: 0; }\n.how pre { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 15px; line-height: 1.5 !important; margin: 0;\n  padding: 10px 12px; border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 6px; overflow-x: auto; white-space: pre; }\n.note { margin-top: 12px; font-size: .9em; color: var(--soft); }\n.note:empty { display: none; }\nhr#answer { border: 0; border-top: 1px solid var(--line); margin: 16px -18px; }\n.cloze { color: var(--accent); font-weight: 700; background: var(--hl); border-radius: 4px; padding: 0 3px; }\nimg { max-width: 100%; height: auto; }\na { color: var(--link); }\n@media (max-width: 480px) { .card { font-size: 17px; } .panel { padding: 14px 14px 16px; margin-top: 12px; } hr#answer { margin: 14px -14px; } .how pre { font-size: 13px; } }\n",
+  "templates": {
+    "Cloze+": {
+      "Cloze": [
+        "<div class=\"bar\"><span class=\"logo\">aws</span><span class=\"crumb\">SAA › <b>Fill in</b></span></div><div class=\"panel\"><div class=\"q\">{{cloze:Text}}</div></div>",
+        "<div class=\"bar\"><span class=\"logo\">aws</span><span class=\"crumb\">SAA › <b>Fill in</b></span></div><div class=\"panel\"><div class=\"q\">{{cloze:Text}}</div></div>"
+      ]
+    },
+    "Basic++++": {
+      "Card 1": [
+        "<div class=\"bar\"><span class=\"logo\">aws</span><span class=\"crumb\">SAA › <b>Question</b></span></div><div class=\"panel\"><div class=\"q\">{{Front}}</div></div>",
+        "<div class=\"bar\"><span class=\"logo\">aws</span><span class=\"crumb\">SAA › <b>Question</b></span></div><div class=\"panel\"><div class=\"q\">{{Front}}</div><hr id=\"answer\"><div class=\"a\">{{Back}}</div></div>"
+      ]
+    },
+    "AWS services": {
+      "Card 1": [
+        "<div class=\"bar\"><span class=\"logo\">aws</span><span class=\"crumb\">Services › <b>Describe</b></span></div><div class=\"panel\"><div class=\"svc\">{{service}}</div></div>",
+        "<div class=\"bar\"><span class=\"logo\">aws</span><span class=\"crumb\">Services › <b>Describe</b></span></div><div class=\"panel\"><div class=\"svc\">{{service}}</div><hr id=\"answer\"><div class=\"a\">{{description}}</div></div>"
+      ],
+      "Card 2": [
+        "<div class=\"bar\"><span class=\"logo\">aws</span><span class=\"crumb\">Services › <b>Which service?</b></span></div><div class=\"panel\"><div class=\"q\">{{description}}</div></div>",
+        "<div class=\"bar\"><span class=\"logo\">aws</span><span class=\"crumb\">Services › <b>Which service?</b></span></div><div class=\"panel\"><div class=\"q\">{{description}}</div><hr id=\"answer\"><div class=\"svc\">{{service}}</div></div>"
+      ]
+    },
+    "Code howto": {
+      "Card 1": [
+        "<div class=\"bar\"><span class=\"logo\">aws</span><span class=\"crumb\">{{Context}} › <b>How?</b></span></div><div class=\"panel\"><div class=\"effect\">{{Effect}}</div></div>",
+        "<div class=\"bar\"><span class=\"logo\">aws</span><span class=\"crumb\">{{Context}} › <b>How?</b></span></div><div class=\"panel\"><div class=\"effect\">{{Effect}}</div><hr id=\"answer\"><div class=\"how\">{{How}}</div>{{#Comments}}<div class=\"note\">{{Comments}}</div>{{/Comments}}</div>"
+      ],
+      "Card 2": [
+        "<div class=\"bar\"><span class=\"logo\">aws</span><span class=\"crumb\">{{Context}} › <b>Effect?</b></span></div><div class=\"panel\"><div class=\"how\">{{How}}</div></div>",
+        "<div class=\"bar\"><span class=\"logo\">aws</span><span class=\"crumb\">{{Context}} › <b>Effect?</b></span></div><div class=\"panel\"><div class=\"how\">{{How}}</div><hr id=\"answer\"><div class=\"effect\">{{Effect}}</div>{{#Comments}}<div class=\"note\">{{Comments}}</div>{{/Comments}}</div>"
+      ]
+    }
+  }
+}

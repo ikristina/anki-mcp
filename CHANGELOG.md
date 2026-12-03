@@ -10,7 +10,7 @@ Notable changes to anki-mcp, newest first. The format follows [Keep a Changelog]
 
 ### Added
 - **`new-deck` skill**: designs a new deck by asking about the subject (for history: period, dates or culture; for any deck: goal and depth), the card content and the look (style and mood, e.g. hand-drawn Excalidraw), previews the cards at phone width, then creates the note type, deck and profile.
-- Example designs in `examples/note_types/`: `spanish-pimsleur.json`, `spanish-postcard.json`, `georgian.json`, and `yanki-terminal.css` (CSS for the Yanki types).
+- Example designs in `examples/note_types/`: `spanish-pimsleur.json`, `spanish-postcard.json`, `georgian.json`, `aws-console.json` (restyle for four existing types), and `yanki-terminal.css` (CSS for the Yanki types).
 - `create_note_type` takes `font_files` (or `font_files` in the definition file): fonts are stored in Anki's media as `_<name>` and sync to the phone. Bundled: the Virgil hand-drawn font (OFL) and the `SD Estimation` design in `examples/note_types/sd-estimation.json`.
 - **Headless backend, Phase 6.3: Docker.** A `Dockerfile` and `compose.yaml` run the headless backend behind `anki-mcp http` on any Linux box with Docker, reached through a Tailscale Funnel container that shares its network (the server still binds only `127.0.0.1`). The image has eSpeak, ffmpeg and Piper. Guide: [docs/hosting.md](docs/hosting.md).
 - Audio for `espeak:` and `piper:` voices works on Linux: without macOS's `afconvert`, it is compressed to m4a with `ffmpeg`.
