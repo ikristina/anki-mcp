@@ -57,6 +57,7 @@ def test_add_notes_checks_duplicates_adds_and_syncs_after(col):
     out = add_notes(notes)
     assert [r["status"] for r in out["results"]] == ["error", "added"]
     assert "duplicate" in out["results"][0]["error"]
+    assert "similar_check" not in out and "within a few seconds" in out["sync"]  # no semantic index on this backend
     assert [n["fields"]["Front"] for n in search_notes("adiós")["notes"]] == ["adiós"]
     headless._flush()
     assert col.count(False) >= 2  # a sync after the write

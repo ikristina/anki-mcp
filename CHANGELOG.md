@@ -16,6 +16,7 @@ Notable changes to anki-mcp, newest first. The format follows [Keep a Changelog]
 - `CHANGELOG.md`.
 
 ### Fixed
+- Headless backend: `add_notes` no longer reports a skipped semantic check and suggests installing the `rag` extra (the index mirrors desktop Anki, not the server's copy); its result now says the notes sync to AnkiWeb by themselves within seconds. Before, Claude told the user nothing had synced.
 - Saving a deck profile no longer turns a symlinked `profiles.json` (e.g. one shared by two computers through Google Drive) into a plain file: the save follows the link.
 - A dry run of `add_notes` with Anki unreachable now says that `dry_run=False` queues the notes. Before, a skill that always dry-runs first never reached the queue.
 - `move_cards` says to dry-run first even when the user waived confirmation (evals: 4 of 6 runs skipped it).

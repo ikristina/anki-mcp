@@ -597,6 +597,8 @@ def _similar_warnings(addable, notes, field_cache) -> tuple[dict[int, list[dict]
         first = notes[i].fields.get(field_cache[notes[i].note_type][0], "")
         if hits := rag.lexical_matches(invoke, first, deck=scope[i]):
             found[i] = hits
+    if os.environ.get("ANKI_BACKEND") == "ankiweb":  # the semantic index mirrors desktop Anki's note ids, not this copy's
+        return {i: hits[:3] for i, hits in found.items()}, None
     skipped = None
     try:
         for i, _ in addable:
@@ -723,6 +725,8 @@ def _add_notes(notes: list[NoteInput], dry_run: bool, allow_duplicates: bool) ->
     out = {"dry_run": dry_run, "summary": summary, "results": results}
     if similar_skipped:
         out["similar_check"] = similar_skipped
+    if summary["added"] and os.environ.get("ANKI_BACKEND") == "ankiweb":
+        out["sync"] = "Syncs to AnkiWeb by itself within a few seconds; no need to call sync."
     return out
 
 

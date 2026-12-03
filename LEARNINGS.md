@@ -315,3 +315,4 @@ What building the suite taught (details and numbers in `docs/evals.md`):
 - `afconvert` is macOS-only; `ffmpeg -c:a aac` makes the same m4a. `_to_m4a` prefers `afconvert` when it exists, so Mac output is unchanged.
 - `HOME=/data` in the image puts every default path (`~/.config/anki-mcp`, `~/.local/share/anki-mcp`, Piper voices) on one volume, with no new env vars.
 - `docker compose run` allocates a TTY, so the interactive `ankiweb-setup`/`remote-setup` work through it (unlike Claude Code's `!` prefix).
+- With the headless backend the model read the absence of any sync mention in `add_notes`'s result as "nothing was synced", and relayed `similar_check`'s install hint as advice. Say what happens ("syncs by itself within seconds") and drop hints that don't apply to the backend.
