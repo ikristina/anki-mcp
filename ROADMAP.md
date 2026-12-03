@@ -82,20 +82,24 @@ Two different operations with very different risk:
 
 ## Phase 6: Headless AnkiWeb backend (desktop-free)
 
-**Phase 6.0, feasibility spike (one day), before any design work:** research done 2026-11-30, see [docs/phase-6-spike.md](docs/phase-6-spike.md). It found that AnkiWeb's terms allow only the official apps. The maintainer chose to try it with a throwaway account. The hands-on spike passed the same day with the official `anki` package: login, collection and media sync, a review round trip via ankiweb.net, and full-sync detection. Technically a go. **Phase 6.1 built 2026-11-30**: `ANKI_BACKEND=ankiweb` (`src/anki_mcp/headless.py`) with reads, `add_notes`, `create_deck`, `sync` and `anki-mcp ankiweb-setup`; checked live against the throwaway account. **Phase 6.2 built 2026-12-01**: the editing tools (all but `create_note_type`, `convert_notes`, `export_deck`), batched post-write sync, `anki-mcp ankiweb-download`. **Phase 6.3 built 2026-12-01**: `Dockerfile` + `compose.yaml` (Tailscale Funnel sidecar), ffmpeg instead of `afconvert` on Linux, [docs/hosting.md](docs/hosting.md); Fly.io/Railway skipped, since their proxies need the server on a public interface. Not run yet on a real host or with the real account. Left: note-type creation (needs an explicit full-upload step first) and `export_deck`.
-- Try [`fastanki`](https://github.com/AnswerDotAI/fastanki) with a **throwaway AnkiWeb account**: log in, download, add one note with an audio file, sync, confirm on AnkiMobile/AnkiDroid that the card and the audio arrived.
-- Check its maturity, media-sync support, and AnkiWeb's terms for unofficial clients.
-- Go/no-go. If no-go, Phases 4–5 remain the mobile story.
+**Status (2026-12-02): done and deployed.** Runs in Docker on a free Google Cloud e2-micro VM, synced with the maintainer's real AnkiWeb account (after a test with the throwaway one), used as a claude.ai connector. No semantic index there (Redis and the embedding model don't fit in 1 GB of RAM); that stays on the Mac. Open: the sync-key lifetime check (on/after 2026-12-07).
+
+**Phase 6.0, feasibility spike (one day), before any design work:** research done 2026-11-30, see [docs/phase-6-spike.md](docs/phase-6-spike.md). It found that AnkiWeb's terms allow only the official apps. The maintainer chose to try it with a throwaway account. The hands-on spike passed the same day with the official `anki` package: login, collection and media sync, a review round trip via ankiweb.net, and full-sync detection. Technically a go. **Phase 6.1 built 2026-11-30**: `ANKI_BACKEND=ankiweb` (`src/anki_mcp/headless.py`) with reads, `add_notes`, `create_deck`, `sync` and `anki-mcp ankiweb-setup`; checked live against the throwaway account. **Phase 6.2 built 2026-12-01**: the editing tools (all but `create_note_type`, `convert_notes`, `export_deck`), batched post-write sync, `anki-mcp ankiweb-download`. **Phase 6.3 built 2026-12-01**: `Dockerfile` + `compose.yaml` (Tailscale Funnel sidecar), ffmpeg instead of `afconvert` on Linux, [docs/hosting.md](docs/hosting.md); Fly.io/Railway skipped, since their proxies need the server on a public interface. **Deployed 2026-12-02** on a Google Cloud e2-micro (appendix in the guide). Not built: note-type creation (needs an explicit full-upload step first) and `export_deck`.
+- ✅ (done with the official `anki` package instead; see the spike doc) Try [`fastanki`](https://github.com/AnswerDotAI/fastanki) with a **throwaway AnkiWeb account**: log in, download, add one note with an audio file, sync, confirm on AnkiMobile/AnkiDroid that the card and the audio arrived.
+- ✅ Check its maturity, media-sync support, and AnkiWeb's terms for unofficial clients.
+- ✅ Go (2026-11-30). Go/no-go. If no-go, Phases 4–5 remain the mobile story.
 
 **If go:**
-- Backend interface: `AnkiConnectClient` (default) vs `AnkiWebClient`, chosen by `ANKI_BACKEND`.
-- Sync **before and after** every write. **Never accept a full sync automatically**: stop and ask.
-- Automatic backup before each write session; keep the last N.
-- Credentials: log in once and store the **sync key** in the host's secret store, not `ANKIWEB_PASSWORD`.
-- Linux-compatible audio: eSpeak via apt, and `ffmpeg` instead of macOS `afconvert`. `macos:*` voices are unavailable there.
-- Dockerfile and a deployment guide (Fly.io / Railway / VPS).
+- ✅ (as a second `invoke` in `headless.py`, not a client class) Backend interface: `AnkiConnectClient` (default) vs `AnkiWebClient`, chosen by `ANKI_BACKEND`.
+- ✅ Sync **before and after** every write. **Never accept a full sync automatically**: stop and ask.
+- ✅ (Anki's own backups and retention; always a fresh one before `delete_notes`) Automatic backup before each write session; keep the last N.
+- ✅ (a mode-600 file on the server's volume) Credentials: log in once and store the **sync key** in the host's secret store, not `ANKIWEB_PASSWORD`.
+- ✅ Linux-compatible audio: eSpeak via apt, and `ffmpeg` instead of macOS `afconvert`. `macos:*` voices are unavailable there.
+- ✅ (VPS only: Fly.io/Railway need a public bind) Dockerfile and a deployment guide (Fly.io / Railway / VPS).
 
-## Phase 6b: Multi-tenant hosted server (goal, after Phase 6)
+## Phase 6b: Multi-tenant hosted server (not planned: the maintainer's decision, 2026-12-02)
+
+Not planned: AnkiWeb's terms make syncing other people's accounts a clear third-party client, and one container per person needs no code. Kept below for reference.
 
 Let other people use one hosted server with **their own** AnkiWeb account. Only possible on the Phase 6 backend (no AnkiConnect, no Mac). Needs:
 - **Real identities** instead of the single passphrase: per-user sign-in (an external identity provider such as GitHub/Google via OAuth, or email magic links), and the OAuth `subject` carried into every tool call.
