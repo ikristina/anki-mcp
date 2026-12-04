@@ -44,7 +44,9 @@ Time: about an hour, mostly waiting for the image build and the collection downl
 curl -fsSL https://get.docker.com | sudo sh && sudo usermod -aG docker $USER
 ```
 
-Log out and back in, then check `docker compose version`. Docker starts on boot, and both containers use
+Reboot (`sudo reboot`; logging out of the desktop often isn't enough, though reconnecting over SSH is), then check
+that `groups` lists `docker` and `docker ps` works without `sudo`. Without this, Docker commands fail with "permission
+denied while trying to connect to the docker API". Docker starts on boot, and both containers use
 `restart: unless-stopped`, so the server comes back by itself after a power cut.
 
 ## 3. Move from the cloud VM (skip on a first install)
