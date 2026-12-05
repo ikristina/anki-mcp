@@ -43,13 +43,9 @@ async def main():
             check("export_deck writes an .apkg", Path(exp["path"]).stat().st_size > 0 and exp["notes"] > 0, f"{exp['notes']} notes, {exp['bytes']} bytes")
         mv = items(await s.call_tool("move_cards", {"query": '"deck:Languages::🇪🇸 Spanish" cumbre', "target_deck": "Languages::🇪🇸 Spanish"}))[0]
         check("move_cards dry run moves nothing and counts cards already there", mv["dry_run"] and mv["would_move"] == 0 and mv["already_in_target"] > 0, f"{mv['already_in_target']} already there")
-        no_yanki = await s.call_tool("move_cards", {"query": "deck:Default", "target_deck": "Go"})
-        check("move_cards refuses a Yanki target", no_yanki.is_error and "Yanki" in no_yanki.content[0].text)
         cv = items(await s.call_tool("convert_notes", {"query": '"deck:System Design::Estimation Numbers" note:Basic', "target_note_type": "Basic (and reversed card)",
                                                         "field_map": {"Front": "Front", "Back": "Back"}, "limit": 2}))[0]
         check("convert_notes dry run plans without converting or backing up", cv["dry_run"] and cv["notes"] == 2 and "backups" not in cv and cv["decks_to_back_up"], str(cv["decks_to_back_up"]))
-        refused = await s.call_tool("convert_notes", {"query": '"deck:Go"', "target_note_type": "Basic", "field_map": {"Front": "Front"}})
-        check("convert_notes refuses Yanki notes", refused.is_error and "Yanki" in refused.content[0].text)
         nt = items(await s.call_tool("create_note_type", {"definition_file": str(Path(__file__).resolve().parent.parent / "examples" / "note_types" / "english-vocab.json"), "name": "Smoke English Vocab"}))[0]
         check("create_note_type dry run validates the shipped English Vocab design", nt["dry_run"] and [t["name"] for t in nt["templates"]] == ["Recognition", "Recall"], nt["name"])
         dup = await s.call_tool("create_note_type", {"name": "Basic", "fields": ["A"], "templates": [{"name": "c", "front": "{{A}}", "back": "{{A}}"}]})
@@ -64,8 +60,7 @@ async def main():
         check("get_deck_profile explains a missing profile", prof["profile"] is None and "describe_deck" in prof["hint"])
         by_name = {d["deck"]: d for d in decks}
         check("list_decks returns every deck", len(decks) > 1, f"{len(decks)} decks")
-        check("Yanki deck labeled", by_name.get("Go", {}).get("source") == "yanki", "Go")
-        check("native deck labeled", by_name.get("Languages::🇪🇸 Spanish", {}).get("source") == "anki", "Spanish")
+        check("list_decks has full subdeck names", "Languages::🇪🇸 Spanish" in by_name)
 
         desc = items(await s.call_tool("describe_deck", {"deck": "Languages::🇪🇸 Spanish", "sample_size": 100}))[0]
         spanish_type = next((nt for nt in desc.get("note_types", []) if nt["note_type"] == "Spanish"), {})
@@ -98,7 +93,7 @@ async def main():
         cases = [
             ("valid native card", "valid",
              {**spanish, "fields": {"Word": "smoke-test-zzz", "Meaning": "test"}, "audio": {"field": "Audio", "voice": "es-MX"}}),
-            ("Yanki deck blocked", "Yanki", {"deck": "Go", "fields": {"Front": "q", "Back": "a"}}),
+            ("ex-Yanki deck accepts cards", "valid", {"deck": "Go", "fields": {"Front": "smoke-test-zzz", "Back": "a"}}),
             ("unknown deck suggests names", "Similar", {"deck": "Golang", "fields": {"Front": "q", "Back": "a"}}),
             ("unknown field rejected", "Unknown fields", {**spanish, "fields": {"Question": "x"}}),
             ("wrong audio field rejected", "Audio field", {**spanish, "fields": {"Word": "x2"}, "audio": {"field": "Sound", "voice": "es-MX"}}),

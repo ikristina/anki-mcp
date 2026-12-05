@@ -77,4 +77,3 @@ synced the phone first. If nothing new shows up, remind them.
 
 - Audio is free: Google Translate voices via gTTS, the same service the user's HyperTTS presets use. It needs internet.
 - Norwegian voice code is `no` (not `nb`).
-- Never add to Yanki-owned decks (see the `flashcards` skill).

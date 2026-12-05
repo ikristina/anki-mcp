@@ -26,19 +26,6 @@ def test_similar_decks_handles_typos_and_substrings(typo, expected):
     assert expected in server._similar_decks(typo, ["Go", "Languages::Spanish", "Languages::Latin", "Kubernetes"])
 
 
-def test_source_labels():
-    yanki = {"Go": 11, "Languages::Latin": 2, "DDIA::03_Replication": 15, "DDIA::04_Transactions": 15}
-    own = {"Go": 11, "Languages": 0, "Languages::Latin": 464, "Languages::Spanish": 100,
-           "DDIA": 0, "DDIA::03_Replication": 15, "DDIA::04_Transactions": 15}
-    assert server._source("Go", own, yanki) == "yanki"
-    assert server._source("Languages::Latin", own, yanki) == "mixed"  # a few stray Yanki notes don't make it Yanki-owned
-    assert server._source("Languages", own, yanki) == "mixed"  # parent of a Yanki subdeck, but Latin holds native cards
-    assert server._source("Languages::Spanish", own, yanki) == "anki"
-    assert server._source("DDIA", own, yanki) == "yanki"  # no own cards, every subdeck from Obsidian
-    assert server._source("DDIA", {**own, "DDIA": 1}, yanki) == "mixed"  # a native card of its own: add_notes stays open
-    assert server._source("DDIA", {**own, "DDIA::Notes": 3}, yanki) == "mixed"  # a native subdeck
-
-
 def test_audio_source_from_filename():
     assert server._audio_source("hypertts-3fc4.mp3") == "hypertts"
     assert server._audio_source("anki-mcp-abc.m4a") == "anki-mcp"
@@ -47,11 +34,9 @@ def test_audio_source_from_filename():
 
 # --- read tools --------------------------------------------------------------------------------------------------
 
-def test_list_decks_reports_full_names_and_sources(anki):
+def test_list_decks_reports_full_names(anki):
     decks = {d["deck"]: d for d in list_decks()}
-    assert decks["DDIA::04_Transactions"]["source"] == "yanki"  # full path, not getDeckStats' leaf name
-    assert decks["DDIA"]["source"] == "yanki"  # only Yanki subdecks
-    assert decks["Languages::Spanish"]["source"] == "anki"
+    assert decks["DDIA::04_Transactions"]["own_cards"] == 1  # full path, not getDeckStats' leaf name
     assert decks["Languages::Spanish"]["own_cards"] == 6
 
 
@@ -99,7 +84,7 @@ def test_describe_deck_handles_underscore_deck(anki):
 def test_list_note_types_all_are_compact(anki, monkeypatch):
     monkeypatch.setattr(server, "MAX_TEMPLATE_DETAIL", 3)  # the fake has only 5 types; the real collection ~50
     types = {t["note_type"]: t for t in list_note_types()}
-    assert set(types) == {"Basic", "Basic (and reversed card)", "Spanish", "Yanki - Basic", "Cloze"}
+    assert set(types) == {"Basic", "Basic (and reversed card)", "Spanish", "Ex-Yanki - Basic", "Cloze"}
     assert types["Spanish"] == {"note_type": "Spanish", "fields": ["Word", "Meaning", "WordType", "Gender", "Audio"], "notes": 6}
     assert types["Cloze"]["notes"] == 0
 
@@ -125,7 +110,6 @@ def statuses(result):
 
 def test_add_notes_validation_errors_are_specific(anki):
     r = add_notes([
-        NoteInput(deck="Go", fields={"Front": "q", "Back": "a"}),
         NoteInput(deck="Golang", fields={"Front": "q", "Back": "a"}),
         NoteInput(**SPANISH, fields={"Question": "x"}),
         NoteInput(**SPANISH, fields={"Word": "x"}, audio=AudioSpec(field="Sound", voice="es-MX")),
@@ -134,12 +118,11 @@ def test_add_notes_validation_errors_are_specific(anki):
                   audio=AudioSpec(field="Audio", voice="la")),
     ], dry_run=True)
     errors = [x["error"] for x in r["results"]]
-    assert "Yanki" in errors[0]
-    assert "Similar" in errors[1] and "Go" in errors[1]
-    assert "Unknown fields ['Question']" in errors[2]
-    assert "Audio field 'Sound'" in errors[3]
-    assert "duplicate" in errors[4]
-    assert "espeak:la" in errors[5]  # Google 'la' is rejected even in a dry run
+    assert "Similar" in errors[0] and "Go" in errors[0]
+    assert "Unknown fields ['Question']" in errors[1]
+    assert "Audio field 'Sound'" in errors[2]
+    assert "duplicate" in errors[3]
+    assert "espeak:la" in errors[4]  # Google 'la' is rejected even in a dry run
     assert "addNotes" not in anki.calls
 
 
@@ -232,11 +215,6 @@ def test_add_audio_cloze_only_speaks_the_cloze_word(anki):
     assert r["skipped_no_cloze"] == 1
 
 
-def test_add_audio_skips_yanki_notes(anki):
-    r = add_audio('"deck:Go"', "Front", "Back", "es-MX")
-    assert r["skipped_yanki"] == 1 and r["eligible"] == 0
-
-
 def test_add_audio_does_not_speak_alternative_answers(anki):
     anki.add("Languages::Spanish", "Basic (and reversed card)",
              {"Front": 'Hay que irnos a dormir.<span class="alt">Vámonos a dormir.|Hay que dormirnos.</span>', "Back": "Let's go to sleep."})
@@ -277,21 +255,17 @@ def test_update_notes_writes_fields_and_tags(anki):
 
 def test_update_notes_refusals(anki):
     with_audio = _note_id(anki, "Languages::Latin", "Puella rosam amat.")
-    yanki = _note_id(anki, "Go", "Channels?")
     r = update_notes([
         NoteUpdate(note_id=with_audio, fields={"Audio": ""}),
-        NoteUpdate(note_id=yanki, fields={"Back": "x"}),
         NoteUpdate(note_id=with_audio, fields={"Sound": "x"}),
         NoteUpdate(note_id=999999, fields={"Front": "x"}),
         NoteUpdate(note_id=with_audio, fields={"Audio": "[sound:anki-mcp-x.m4a]", "Back": "The girl loves the rose!"}),
     ], dry_run=False)
     errors = [x.get("error", "") for x in r["results"]]
     assert "Would remove audio" in errors[0]
-    assert "Obsidian" in errors[1]
-    assert "Valid fields" in errors[2]
-    assert "not found" in errors[3]
-    assert r["results"][4]["status"] == "updated"  # keeping the [sound:] tag is fine
-    assert anki.notes[yanki]["fields"]["Back"] == "Pipes."
+    assert "Valid fields" in errors[1]
+    assert "not found" in errors[2]
+    assert r["results"][3]["status"] == "updated"  # keeping the [sound:] tag is fine
 
 
 # --- delete_notes ------------------------------------------------------------------------------------------------
@@ -312,11 +286,9 @@ def test_delete_notes_deletes_only_approved_ids(anki):
     assert nid not in anki.notes and other in anki.notes
 
 
-def test_delete_notes_refusals(anki):
-    yanki = _note_id(anki, "Go", "Channels?")
-    r = delete_notes([yanki, 999999], dry_run=False)
-    assert "Obsidian" in r["results"][0]["error"] and "not found" in r["results"][1]["error"]
-    assert yanki in anki.notes and "deleteNotes" not in anki.calls
+def test_delete_notes_unknown_id(anki):
+    r = delete_notes([999999], dry_run=False)
+    assert "not found" in r["results"][0]["error"] and "deleteNotes" not in anki.calls
 
 
 # --- sync --------------------------------------------------------------------------------------------------------
@@ -400,14 +372,6 @@ def test_omitted_tags_come_from_the_deck_profile(anki):
     assert tags["el mapa"] == ["Spanish::Duolingo::26_Places", "mcp-added"]
 
 
-def test_add_notes_refuses_a_parent_made_only_of_yanki_subdecks(anki):
-    # An eval run put a Kafka card in DDIA this way: outside every chapter subdeck and outside the vault.
-    out = add_notes([NoteInput(deck="DDIA", fields={"Front": "Kafka consumer groups?", "Back": "One consumer per partition."})])
-    assert out["summary"]["error"] == 1 and "Obsidian vault" in out["results"][0]["error"]
-    assert "addNotes" not in anki.calls
-    assert describe_deck("DDIA")["source"] == "yanki"
-
-
 def test_create_deck_creates_missing_parents_and_is_idempotent(anki):
     assert create_deck("Hobbies::Chess", dry_run=True) == {"deck": "Hobbies::Chess", "created": False, "dry_run": True, "new_parents": ["Hobbies"]}
     assert "Hobbies::Chess" not in anki.decks
@@ -487,14 +451,6 @@ def test_move_cards_moves_keeps_the_note_mod_time_and_says_how_to_undo(anki):
 def test_move_cards_leaves_cards_already_in_the_target_alone(anki):
     out = server.move_cards('"deck:Languages::Latin"', "Languages::Latin", dry_run=False)
     assert out["moved"] == 0 and out["already_in_target"] == 3 and "changeDeck" not in anki.calls
-
-
-def test_move_cards_skips_yanki_cards_and_refuses_a_yanki_target(anki):
-    out = server.move_cards('"deck:Go"', "Default", dry_run=False)
-    assert out["moved"] == 0 and out["skipped_yanki"] == 1
-    assert next(n for n in anki.notes.values() if n["fields"].get("Front") == "Channels?")["deck"] == "Go"
-    with pytest.raises(AnkiError, match="Yanki"):
-        server.move_cards("deck:Default", "Go")
 
 
 def test_move_cards_errors_say_what_to_do(anki):
@@ -598,8 +554,6 @@ def test_convert_aborts_before_changing_anything_when_the_backup_fails(anki):
 
 def test_convert_input_errors_say_what_to_do(anki):
     _basics(anki, 1)
-    with pytest.raises(AnkiError, match="Yanki"):
-        server.convert_notes('"deck:Go"', "Basic", {"Front": "Front"})
     with pytest.raises(AnkiError, match="several note types"):
         server.convert_notes('"deck:Languages"', "Spanish", BASIC_TO_SPANISH)
     with pytest.raises(AnkiError, match="already have"):
@@ -699,10 +653,7 @@ def test_suspend_only_unseen_keeps_seen_cards_studyable(anki):
     assert out["changed"] == 6 and anki.notes[seen]["suspended"] is False and "Channels?" not in _suspended(anki)
 
 
-def test_suspend_tags_notes_but_not_yanki_and_skips_already_suspended(anki):
-    out = server.suspend_cards('"deck:Go"', dry_run=False)
-    go = next(n for n in anki.notes.values() if n["fields"].get("Front") == "Channels?")
-    assert out["changed"] == 1 and out["yanki_cards"] == 1 and go["suspended"] and "mcp-suspended" not in go["tags"]
+def test_suspend_tags_notes_and_skips_already_suspended(anki):
     server.suspend_cards('"deck:Languages::Latin"', dry_run=False)
     latin = next(n for n in anki.notes.values() if n["fields"].get("Front") == "Socius")
     assert latin["suspended"] and "mcp-suspended" in latin["tags"] and "latin" in latin["tags"]
@@ -772,14 +723,6 @@ def test_restyle_refuses_bad_edits_before_writing(anki, edit, msg):
     with pytest.raises(AnkiError, match=msg):
         restyle_note_type("Basic", [edit], dry_run=False)
     assert "updateModelStyling" not in anki.calls and "updateModelTemplates" not in anki.calls
-
-
-def test_restyle_takes_only_css_for_yanki_note_types(anki):
-    with pytest.raises(AnkiError, match="only their CSS"):
-        restyle_note_type("Yanki - Basic", [LookEdit(card="Card 1", side="front", new="{{Front}}!")], dry_run=False)
-    assert "updateModelTemplates" not in anki.calls
-    out = restyle_note_type("Yanki - Basic", [LookEdit(new=".card { color: #ccc; }")], dry_run=False)
-    assert anki.css["Yanki - Basic"] == ".card { color: #ccc; }" and "yanki style" in out["note"]
 
 
 # --- full_sync_pending -------------------------------------------------------------------------------------------

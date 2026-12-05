@@ -128,60 +128,18 @@ def _similar_decks(deck: str, decks) -> list[str]:
     return list(dict.fromkeys(hits))[:5]
 
 
-def _yanki_counts() -> dict[str, int]:
-    """Deck -> number of its own cards synced from Obsidian by the Yanki plugin (note types 'Yanki - ...')."""
-    cards = invoke("findCards", query='"note:Yanki*"')
-    return {deck: len(ids) for deck, ids in invoke("getDecks", cards=cards).items()} if cards else {}
-
-
-def _source(deck: str, own: dict[str, int], yanki: dict[str, int]) -> str:
-    """'yanki' if every own card comes from Yanki, or if the deck has no cards of its own and every card in its
-    subdecks does (a parent like DDIA whose chapters are all in Obsidian). 'mixed' if some do, else 'anki'.
-
-    `own` maps deck -> own card count, for the deck and its subdecks.
-    """
-    n, mine = yanki.get(deck, 0), own.get(deck, 0)
-    if n and n == mine:
-        return "yanki"
-    subs = [d for d in own if d.startswith(deck + "::")]
-    # An eval run added a Kafka card to DDIA (0 own cards, 7 Yanki subdecks): it would sit outside every chapter and the vault.
-    if not mine and any(yanki.get(d) for d in subs) and all(own[d] == yanki.get(d, 0) for d in subs):
-        return "yanki"
-    if n or any(y.startswith(deck + "::") for y in yanki):
-        return "mixed"
-    return "anki"
-
-
-def _with_subdecks(targets, decks) -> list[str]:
-    return sorted(d for d in decks if any(d == t or d.startswith(t + "::") for t in targets))
-
-
-def _own_card_counts(decks: list[str]) -> dict[str, int]:
-    names = {str(i): n for n, i in invoke("deckNamesAndIds").items()}
-    stats = invoke("getDeckStats", decks=decks)  # keyed by id; its "name" is only the leaf
-    return {names[i]: s["total_in_deck"] for i, s in stats.items()}
-
-
 @mcp.tool(annotations=READ_ONLY)
 def list_decks() -> list[dict]:
-    """List all Anki decks with card counts (new / learning / due for review / own cards) and source.
+    """List all Anki decks with card counts (new / learning / due for review / own cards).
 
-    source='yanki': generated from markdown in the user's Obsidian vault by the Yanki plugin. Read and quiz
-    freely, but new cards must be written in Obsidian, not added here. A parent deck with no cards of its own whose
-    subdecks are all Yanki (e.g. 'DDIA') is 'yanki' too: write the card in the right subdeck's vault folder.
-    source='anki': native deck, accepts add_notes.
-    source='mixed': holds both kinds (or its subdecks do). add_notes works; prefer Obsidian for technical topics.
     Subdecks use '::' as the separator, e.g. 'DDIA::04_Transactions'. Counts include subdecks except 'own_cards'.
     """
     names = {str(i): n for n, i in invoke("deckNamesAndIds").items()}
     stats = invoke("getDeckStats", decks=list(names.values()))  # keyed by id; its "name" is only the leaf
-    yanki = _yanki_counts()
-    own = {names[i]: s["total_in_deck"] for i, s in stats.items()}
     return sorted(
         (
             {
                 "deck": names[deck_id],
-                "source": _source(names[deck_id], own, yanki),
                 "new": s["new_count"],
                 "learning": s["learn_count"],
                 "due": s["review_count"],
@@ -363,7 +321,7 @@ def describe_deck(
 
     Reports, per note type: fields in order with fill rate, which field holds audio ([sound:...]) and which tool made it,
     the allowed values of short code fields (e.g. WordType, Gender), and which fields each card template shows on the
-    front/back. Also: tag patterns, subdecks, source (anki/yanki/mixed) and a few recent sample notes.
+    front/back. Also: tag patterns, subdecks and a few recent sample notes.
     Only notes directly in this deck are analyzed, not subdecks.
     """
     decks = set(invoke("deckNames"))
@@ -373,7 +331,6 @@ def describe_deck(
     own_ids = invoke("findNotes", query=f"{_deck_term(deck)} -{_deck_term(deck, children=True)}")
     result: dict = {
         "deck": deck,
-        "source": _source(deck, _own_card_counts(_with_subdecks([deck], decks)), _yanki_counts()),
         "notes": len(own_ids),
         "subdecks": subdecks[:30],
     }
@@ -620,8 +577,6 @@ def _similar_warnings(addable, notes, field_cache) -> tuple[dict[int, list[dict]
 def _add_notes(notes: list[NoteInput], dry_run: bool, allow_duplicates: bool) -> dict:
     """add_notes without the offline queue: validate, then add what is valid."""
     decks = set(invoke("deckNames"))
-    yanki = _yanki_counts()
-    own = _own_card_counts(_with_subdecks({n.deck for n in notes} & decks, decks))
     field_cache: dict[str, list[str]] = {}
     results: list[dict] = [{} for _ in notes]
     candidates: list[tuple[int, dict]] = []
@@ -634,15 +589,6 @@ def _add_notes(notes: list[NoteInput], dry_run: bool, allow_duplicates: bool) ->
         if note.deck not in decks:
             near = _similar_decks(note.deck, decks)
             results[i] = {"index": i, "status": "error", "error": f"Deck '{note.deck}' does not exist. Similar: {near or 'none'}. Use list_decks."}
-            continue
-        if _source(note.deck, own, yanki) == "yanki":
-            results[i] = {
-                "index": i,
-                "status": "error",
-                "error": f"Deck '{note.deck}' is synced from the user's Obsidian vault by Yanki; cards added here "
-                "would live outside their notes. Write this card as Yanki markdown in the Obsidian vault instead "
-                "(it syncs to Anki), or pick a deck with source='anki'.",
-            }
             continue
         if note.note_type not in field_cache:
             try:
@@ -758,7 +704,6 @@ def add_notes(
 ) -> dict:
     """Add one or more notes. Every note gets tagged 'mcp-added' so the user can review them in Anki.
 
-    Only for decks with source='anki' (see list_decks); Yanki decks are rejected.
     Each note is validated first (deck exists, note type exists, field names match, not a duplicate
     of an existing first field in the same deck). Invalid notes are reported and skipped;
     valid ones are still added. Prefer one batched call over many single-note calls.
@@ -841,7 +786,7 @@ def add_audio(
     Skips notes whose audio_field already holds a [sound:...] tag, so it is safe to re-run until 'remaining' is 0.
     replace=True re-voices them instead (old files stay in Anki's media folder until Tools → Check Media).
     Cloze notes: set cloze_only=True so only the hidden word is spoken (audio_field can be 'Back Extra').
-    Only fills one field per note (no schema change, no full sync, review history untouched). Yanki notes are skipped.
+    Only fills one field per note (no schema change, no full sync, review history untouched).
     Workflow: dry run → voice ~5 notes and let the user listen in Anki → continue in batches.
     """
     validate_voice(voice)
@@ -853,9 +798,7 @@ def add_audio(
     todo: list[tuple[dict, str]] = []
     for n in notes:
         fields = n["fields"]
-        if n["modelName"].startswith("Yanki"):
-            counts["skipped_yanki"] += 1
-        elif text_field not in fields or audio_field not in fields:
+        if text_field not in fields or audio_field not in fields:
             counts[f"skipped_missing_field ({n['modelName']})"] += 1
             missing_fields.setdefault(n["modelName"], list(fields))
         elif not (text := texts.get(n["noteId"], "").strip() or _speech_text(fields[text_field]["value"], cloze_only)):
@@ -922,7 +865,7 @@ def update_notes(
     """Edit fields of EXISTING notes and/or add tags, e.g. tidy notes the user typed on their phone.
 
     Read the notes with get_notes(raw=True) first, so formatting and [sound:] tags aren't lost. Refused per note:
-    Yanki notes (Obsidian would overwrite them), unknown fields, and edits that would remove a [sound:] tag from the note (moving it to another field is fine)
+    unknown fields and edits that would remove a [sound:] tag from the note (moving it to another field is fine)
     (audio is only added, via add_audio). Changed notes get the tag 'mcp-edited'. Review history is untouched.
     Dry run by default: show the user the old -> new diff, then call again with dry_run=False.
     `image` appends a local picture to a field (stored in Anki's media folder on the real run).
@@ -933,10 +876,6 @@ def update_notes(
         n = found.get(u.note_id)
         if n is None:
             results.append({"note_id": u.note_id, "status": "error", "error": "Note not found. Get ids from search_notes."})
-            continue
-        if n["modelName"].startswith("Yanki"):
-            results.append({"note_id": u.note_id, "status": "error", "error": "Yanki note: edit its markdown in the "
-                            "Obsidian vault instead, or the next Yanki sync overwrites the change."})
             continue
         unknown = sorted((set(u.fields) | ({u.image.field} if u.image else set())) - set(n["fields"]))
         if unknown:
@@ -997,8 +936,7 @@ def delete_notes(
     """Permanently delete notes (with all their cards and review history), e.g. duplicates the user asked to remove.
 
     Only on the user's explicit request, and only the ids they approved. Dry run by default: list the notes (deck, fields)
-    to the user, then call again with dry_run=False. Refused per note: Yanki notes (the next Yanki sync would recreate
-    them; delete the markdown in the Obsidian vault instead) and unknown ids. Sync afterwards so the phone drops them too.
+    to the user, then call again with dry_run=False. Unknown ids are reported, not deleted. Sync afterwards so the phone drops them too.
     With the headless backend (ANKI_BACKEND=ankiweb), a full backup is taken right before the deletion, which syncs to
     AnkiWeb within seconds; say so when reporting.
     """
@@ -1009,9 +947,6 @@ def delete_notes(
         n = found.get(nid)
         if n is None:
             results.append({"note_id": nid, "status": "error", "error": "Note not found (already deleted?). Get ids from search_notes."})
-        elif n["modelName"].startswith("Yanki"):
-            results.append({"note_id": nid, "status": "error", "error": "Yanki note: delete its markdown in the Obsidian "
-                            "vault instead, or the next Yanki sync recreates it."})
         else:
             results.append({"note_id": nid, "status": "would_delete" if dry_run else "deleted", "deck": decks.get(nid, "?"),
                             "fields": _fields(n, PREVIEW_CHARS)})
@@ -1082,8 +1017,7 @@ def move_cards(
     undone), and a sample; show that to the user, then call again with dry_run=False. Always dry-run first, even when
     the user said not to confirm or search_notes already found the cards: it counts cards, not notes. At most 200 cards per call.
     Moves cards, not notes: if the search matches only some cards of a note, the rest stay where they are
-    (`notes_left_partly_behind` counts those). Cards in Yanki decks are skipped (Obsidian owns them), and a Yanki deck
-    can't be a target. Cards already in the target are left alone.
+    (`notes_left_partly_behind` counts those). Cards already in the target are left alone.
     """
     if not query.strip():
         raise AnkiError("Give an Anki search query (e.g. '\"deck:Default\" tag:foo'); an empty one would match every card.")
@@ -1091,18 +1025,14 @@ def move_cards(
     if target_deck not in decks:
         near = _similar_decks(target_deck, decks)
         raise AnkiError(f"Deck '{target_deck}' does not exist. Similar: {near or 'none'}. Use list_decks, or create_deck first.")
-    if _source(target_deck, _own_card_counts(_with_subdecks({target_deck}, decks)), _yanki_counts()) == "yanki":
-        raise AnkiError(f"Deck '{target_deck}' is synced from the user's Obsidian vault by Yanki; moved cards would live "
-                        "outside their notes. Pick a deck with source='anki'.")
     card_ids = invoke("findCards", query=query)
     if not card_ids:
         raise AnkiError(f"No cards match {query!r}. Check the query with search_notes first.")
     if len(card_ids) > MAX_MOVE:
         raise AnkiError(f"{len(card_ids)} cards match; the limit is {MAX_MOVE} per call. Narrow the query (add a deck or tag).")
     cards = invoke("cardsInfo", cards=card_ids)
-    yanki = [c for c in cards if c.get("modelName", "").startswith("Yanki")]
-    stay = [c for c in cards if c["deckName"] == target_deck and c not in yanki]
-    move = [c for c in cards if c not in yanki and c not in stay]
+    stay = [c for c in cards if c["deckName"] == target_deck]
+    move = [c for c in cards if c not in stay]
     moving = {c["cardId"] for c in move}
     note_info = {n["noteId"]: n for n in invoke("notesInfo", notes=sorted({c["note"] for c in move})) if n.get("noteId")}
     behind = sum(1 for n in note_info.values() if any(cid not in moving for cid in n["cards"]))
@@ -1112,7 +1042,6 @@ def move_cards(
         "matched": len(cards),
         ("would_move" if dry_run else "moved"): len(move),
         "already_in_target": len(stay),
-        "skipped_yanki": len(yanki),
         "from": dict(Counter(c["deckName"] for c in move)),
         "notes_left_partly_behind": behind,
         "sample": [
@@ -1199,7 +1128,7 @@ def convert_notes(
        time and stops at the first error. Everything is logged to a history file.
     4. Follow the `next` steps in the result (the full sync is manual).
     Fields are copied as they are (cloze markup `{{c1::…}}` stays in the text). Tags are kept and 'mcp-converted' is added.
-    Yanki notes are refused. Unmapped source fields with content must be named
+    Unmapped source fields with content must be named
     in drop_fields. Needs card templates whose names match (or a source with a single template); otherwise convert in
     Anki's own Change Note Type dialog.
     """
@@ -1213,8 +1142,6 @@ def convert_notes(
     if len(types) > 1:
         raise AnkiError(f"The query matches notes of several note types {dict(types)}. Add note:\"<type>\" to convert one type at a time.")
     source = next(iter(types))
-    if source.startswith("Yanki"):
-        raise AnkiError("These are Yanki notes, generated from the Obsidian vault; converting them would be overwritten by the next Yanki sync.")
     if source == target_note_type:
         raise AnkiError(f"The notes already have note type '{target_note_type}'.")
     try:
@@ -1429,13 +1356,8 @@ def restyle_note_type(
     Not a schema change: normal sync, notes and review history untouched. It can't add, remove or rename cards or
     fields. The look belongs to the note type, so it changes every deck using it: `decks` lists them, tell the user.
     Dry run by default: show the user the diff, then call again with dry_run=False. The old CSS and templates are
-    saved to `backup` first; to undo, restyle again with the backup's text. Yanki note types ('Yanki - ...') take CSS
-    edits only: their templates belong to the Yanki Obsidian plugin.
+    saved to `backup` first; to undo, restyle again with the backup's text.
     """
-    yanki = note_type.startswith("Yanki")
-    if yanki and any(e.card for e in edits):
-        raise AnkiError("Yanki note types' card templates belong to the Yanki Obsidian plugin; only their CSS can be restyled. "
-                        "Drop the template edits (style the HTML Yanki generates through CSS: .yanki, .front, .back, pre.shiki).")
     names = invoke("modelNames")
     if note_type not in names:
         raise AnkiError(f"Note type '{note_type}' does not exist. Similar: {difflib.get_close_matches(note_type, names, n=5, cutoff=0.5) or 'none'}. Use list_note_types.")
@@ -1487,8 +1409,6 @@ def restyle_note_type(
     log.info("restyled note type %s (%s)", note_type, ", ".join(diff))
     out.update({"backup": str(backup), "full_sync_pending": _full_sync_pending(),
                 "note": "Restyled. A normal sync carries it to the phone. Reopen a card or preview in Anki to see it."})
-    if yanki:
-        out["note"] += " Yanki's normal sync keeps this CSS; its `yanki style` command (or a future Yanki that regenerates its note types) would reset it: restyle again from the backup."
     return out
 
 
@@ -1498,7 +1418,7 @@ SUSPENDED_TAG = "mcp-suspended"
 @mcp.tool(annotations=ToolAnnotations(destructive_hint=False, idempotent_hint=True, open_world_hint=False))
 def suspend_cards(
     query: Annotated[str, Field(description="Anki search for the cards, e.g. '\"deck:Art\" is:new' (only cards never studied) or '\"deck:Art\"' (everything).")],
-    suspend: Annotated[bool, Field(description="True: suspend (hide from study). False: unsuspend, but only cards this tool suspended (tag mcp-suspended) plus Yanki cards.")] = True,
+    suspend: Annotated[bool, Field(description="True: suspend (hide from study). False: unsuspend, but only cards this tool suspended (tag mcp-suspended).")] = True,
     dry_run: Annotated[bool, Field(description="Default True: report what would change. Set False to apply.")] = True,
     limit: Annotated[int | None, Field(ge=1, description="Change at most this many cards (e.g. unsuspend 50 at a time to avoid a backlog).")] = None,
 ) -> dict:
@@ -1507,20 +1427,18 @@ def suspend_cards(
     Scheduling is untouched: unsuspending puts each card back in the queue it was in, with its due date unchanged, so
     review cards that came due meanwhile are overdue at once (use `limit` to wake them gradually). Normal sync, no full sync.
     To hide only what the user hasn't started, add `is:new` to the query and keep reviews going. Dry run first.
-    Suspended notes get the tag 'mcp-suspended' so the undo restores only what this tool suspended; Yanki notes are not
-    tagged (Yanki owns their tags), so unsuspending also wakes any Yanki card in the search that was suspended by hand.
+    Suspended notes get the tag 'mcp-suspended' so the undo restores only what this tool suspended.
     """
     if not query.strip():
         raise AnkiError("Give an Anki search query, e.g. '\"deck:Art\" is:new'; an empty one would match every card.")
     found = invoke("findCards", query=query)
     if not found:
         raise AnkiError(f"No cards match {query!r}. Check the query with search_notes first.")
-    already = set(invoke("findCards", query="is:suspended"))
-    yanki = set(invoke("findCards", query='"note:Yanki*"'))
     if suspend:
+        already = set(invoke("findCards", query="is:suspended"))
         todo = [c for c in found if c not in already]
     else:
-        mine = set(invoke("findCards", query=f"tag:{SUSPENDED_TAG} is:suspended")) | (yanki & already)
+        mine = set(invoke("findCards", query=f"tag:{SUSPENDED_TAG} is:suspended"))
         todo = [c for c in found if c in mine]
     skipped = len(found) - len(todo)
     if limit:
@@ -1534,14 +1452,12 @@ def suspend_cards(
         "skipped": skipped,
         "skipped_because": "already suspended" if suspend else "not suspended by this tool (no mcp-suspended tag)",
         "by_deck": dict(sorted(by_deck.items(), key=lambda kv: -kv[1])[:20]),
-        "yanki_cards": len([c for c in todo if c in yanki]),
     }
     if dry_run or not todo:
         return out
     invoke("suspend" if suspend else "unsuspend", cards=todo)
-    plain = [c for c in todo if c not in yanki]
-    if plain:
-        notes = invoke("cardsToNotes", cards=plain)
+    if todo:
+        notes = invoke("cardsToNotes", cards=todo)
         (invoke("addTags", notes=notes, tags=SUSPENDED_TAG) if suspend else invoke("removeTags", notes=notes, tags=SUSPENDED_TAG))
     notes_written.add(len(todo), {"operation": "suspend" if suspend else "unsuspend"})
     log.info("%s %d cards: %s", "suspended" if suspend else "unsuspended", len(todo), out["by_deck"])

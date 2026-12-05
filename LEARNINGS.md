@@ -324,3 +324,9 @@ What building the suite taught (details and numbers in `docs/evals.md`):
 - Yanki only creates its note types when missing; its sync updates notes (`updateNoteModel`) and never the styling. Only `yanki style` rewrites the CSS of all four types (to Anki's default without `--css`). Its generated HTML is styleable: `<div class="yanki front|back model-yanki-basic">`, code as Shiki dual-theme `<pre class="shiki">` with `--shiki-dark` vars on every span (use them for dark cards). Templates stay off-limits: renaming a Yanki type breaks its sync.
 - Two `add_audio` calls on the same query racing each other are harmless: audio file names hash voice + text, so the overlap rewrites the same file and the note keeps one tag.
 - Converting to a new note type in batches of 200 (the per-call cap) exports the deck as a backup every batch; ~10 s each for a 1k-note deck. Fine, but it adds up.
+
+## Retiring Yanki (2026-12-04)
+- **Renaming the note type was the whole migration.** Every Yanki rule in the server keyed off a note type name starting with `Yanki` (`"note:Yanki*"` searches and `modelName.startswith("Yanki")`). Once the user disabled the Obsidian plugin and renamed `Yanki - Basic` to `Ex-Yanki - Basic` in desktop Anki, all 46 decks reported `source: anki` with no code change: the code removal afterwards was cleanup, not a fix. Renaming a note type doesn't touch fields or templates, so it doesn't need a full sync.
+- Disable the Yanki plugin *before* deleting or moving vault files: while it's on, a missing markdown file means its Anki note gets deleted, review history included.
+- Cards that `suspend_cards` suspended on Yanki notes before this change carry no `mcp-suspended` tag (Yanki owned their tags), so its unsuspend won't wake them; unsuspend those in Anki by hand.
+- `Yanki - Cloze` (0 notes) was left in the collection: deleting a note type is a schema change and forces a full sync.

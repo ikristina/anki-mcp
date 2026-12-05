@@ -4,6 +4,9 @@ Notable changes to anki-mcp, newest first. The format follows [Keep a Changelog]
 
 ## Unreleased
 
+### Removed
+- **Yanki (Obsidian) support.** The user stopped syncing cards from Obsidian and renamed the `Yanki - Basic` note type, so those decks are ordinary Anki decks now. `list_decks` and `describe_deck` no longer report `source`; `add_notes`, `update_notes`, `delete_notes`, `move_cards`, `convert_notes`, `add_audio` and `restyle_note_type` no longer treat `Yanki - …` notes specially; `suspend_cards` drops `yanki_cards`. The `flashcards` skill adds every card to Anki. The eval Obsidian stub and its four cases are gone (one new case, `tech-go`, adds a Go card through `add_notes`).
+
 ### Changed
 - **Semantic index on the headless server.** With `COMPOSE_PROFILES=rag` and `ANKI_MCP_REDIS_URL=redis://redis:6379` in `.env`, Compose starts a Redis container and `anki-mcp http` indexes its own collection copy in the background every 15 minutes, so `find_similar_notes` and `add_notes`'s similar-meaning warning work with the Mac off. The image now includes the `rag` extra; without those two settings nothing changes. Guide: [docs/home-server.md](docs/home-server.md#7-semantic-search-optional).
 - `restyle_note_type` accepts CSS-only edits on Yanki note types (`Yanki - Basic`, …), so Obsidian-synced cards can get a new look; their templates stay refused. Yanki's sync keeps the CSS (only its `yanki style` command resets it).

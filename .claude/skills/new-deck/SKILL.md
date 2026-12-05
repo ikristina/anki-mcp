@@ -25,7 +25,7 @@ scope, emphasis and purpose, in the subject's own terms. Examples:
 | Geography | Capitals, flags, maps or physical features? Which continents? |
 | Science / medicine | Definitions, mechanisms, formulas or diagrams? Exam syllabus or general? |
 | Art / music | Recognise works from images or audio? Artist, period, movement? |
-| Technical / interview prep | Numbers to estimate with, concepts, or trade-offs? (Tech notes the user keeps in Obsidian go through `flashcards` instead.) |
+| Technical / interview prep | Numbers to estimate with, concepts, or trade-offs? |
 
 Always ask the **goal** (an exam on a date, interview prep, curiosity) and the **depth** (a few dozen key cards or
 broad coverage); they set how much each card holds.

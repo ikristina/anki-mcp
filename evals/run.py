@@ -1,8 +1,8 @@
 """Eval runner: send each case's prompt through `claude -p`, capture the tool calls, score them.
 
 Each run gets a fresh temp workdir holding a copy of .claude/skills (with `model:` rewritten to the model under test)
-and an mcp.json with only the two fakes: `anki` (evals/fake_server.py, FakeAnki) and `obsidian` (evals/fake_obsidian.py).
-Nothing reaches the real collection or vault.
+and an mcp.json with only the fake `anki` server (evals/fake_server.py, FakeAnki).
+Nothing reaches the real collection.
 
   uv run python evals/run.py --models haiku sonnet --repeats 5 [--case es-batch] [--skill language-cards] [--jobs 4]
 """
@@ -21,7 +21,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 RESULTS = ROOT / "evals" / "results"
-EXPECTED_SERVERS = {"anki", "obsidian"}
+EXPECTED_SERVERS = {"anki"}
 REPO_SKILLS = {"flashcards", "language-cards"}
 # Skills bundled with Claude Code 2.1.x, seen in probe runs' init events (plugin-authoring appeared in 2.1.286, claude-approvals by 2.1.333). Anything else (user skills, plugin skills)
 # would change model behavior, so it fails the isolation check. Extend this when Claude Code ships new built-ins.
@@ -112,8 +112,6 @@ def workdir(model: str, anki_env: dict | None = None) -> Path:
     servers = {
         "anki": {"command": uv, "args": ["--directory", str(ROOT), "run", "python", "evals/fake_server.py"],
                  "env": anki_env or {}},
-        "obsidian": {"command": uv, "args": ["--directory", str(ROOT), "run", "python", "evals/fake_obsidian.py"],
-                     "env": {"EVAL_OBSIDIAN_LOG": str(d / "obsidian.jsonl")}},
     }
     (d / "mcp.json").write_text(json.dumps({"mcpServers": servers}))
     return d
@@ -123,7 +121,7 @@ def claude(prompt: str, model: str, timeout: int = 600, anki_env: dict | None = 
     d = workdir(model, anki_env)
     cmd = ["claude", "-p", prompt, "--model", model, "--output-format", "stream-json", "--verbose",
            "--strict-mcp-config", "--mcp-config", str(d / "mcp.json"), "--setting-sources", "project",
-           "--allowedTools", "mcp__anki__*", "mcp__obsidian__*", "Skill",
+           "--allowedTools", "mcp__anki__*", "Skill",
            "--disallowedTools", "Bash", "Write", "Edit", "NotebookEdit", "WebFetch", "WebSearch",
            "--no-session-persistence", "--max-budget-usd", "2"]
     try:

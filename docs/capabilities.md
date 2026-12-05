@@ -16,7 +16,7 @@ Last updated: 2026-12-01 (headless AnkiWeb backend, Phases 6.1–6.3 with Docker
 | "Fix / reword these cards", "add a tag" | Edits fields and tags, shows an old → new diff first | `update_notes` |
 | "Voice the cards that have no audio" | Backfills pronunciation on existing notes | `add_audio` |
 | "Make a new note type: these fields, these card types, this look" | Creates it from a design (see `examples/note_types/`); bundles fonts the CSS uses (`font_files`, stored as `_name` media, synced to the phone); needs a full sync afterwards. The `new-deck` skill asks about topic, content and look and previews at phone width first | `create_note_type` |
-| "Make deck X's cards dark / bigger / move the audio button" | Patches the note type's CSS or card HTML (Yanki note types: CSS only, Yanki keeps it); shows a diff and which decks share the look; backs up the old one. Normal sync | `list_note_types(full=True)`, `restyle_note_type` |
+| "Make deck X's cards dark / bigger / move the audio button" | Patches the note type's CSS or card HTML; shows a diff and which decks share the look; backs up the old one. Normal sync | `list_note_types(full=True)`, `restyle_note_type` |
 | "Show me 10 new cards a day in deck X" | Reads or sets new cards/day and reviews/day; warns when other decks share the same options preset | `deck_options` |
 | "Add this picture to the card" | Attaches a local image file to a field of a new or existing note | `add_notes`, `update_notes` (`image`) |
 | "Stop showing me new cards in deck X" / "pause deck X" | Suspends the deck's never-studied cards (`is:new`) or all its cards; undo restores them, gradually if you like | `suspend_cards` |
@@ -29,7 +29,7 @@ Last updated: 2026-12-01 (headless AnkiWeb backend, Phases 6.1–6.3 with Docker
 | "What does deck X look like?" | Note types, fields, audio, tag patterns, samples | `describe_deck`, `list_note_types` |
 | "Remember how this deck works" | Saves conventions (voice, field rules, tags, whether duplicate checks look at the whole collection or only that deck: `similar_scope`, and whether the deck is in the semantic index at all: `semantic_index`) for next time | `set_deck_profile` |
 
-Safety defaults: tools that change note types report `full_sync_pending` (read from the collection file), and `sync` refuses while one is pending. Writes are dry runs first, everything added is tagged `mcp-added` (edited: `mcp-edited`, converted: `mcp-converted`), decks synced from Obsidian (Yanki) are never written to.
+Safety defaults: tools that change note types report `full_sync_pending` (read from the collection file), and `sync` refuses while one is pending. Writes are dry runs first, everything added is tagged `mcp-added` (edited: `mcp-edited`, converted: `mcp-converted`).
 
 ## Worked example: the English deck
 

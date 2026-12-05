@@ -1,5 +1,7 @@
 # Agent evals: do the skills make the right tool calls?
 
+> **2026-12-04:** Yanki support was removed. The four Yanki cases (`yanki-go`, `yanki-subdeck`, `tech-no-deck`, `yanki-dup`) and the Obsidian stub are gone, and `tech-go` replaces them; the results below are kept as a record.
+
 The unit tests check the server and the smoke test checks it against the real collection. This suite checks the other half: given a prompt, does the **model** call the tools correctly? That means the right deck, fields, audio and batching, a dry run before writing, and Yanki decks routed to Obsidian. Prompts go in through `claude -p --output-format stream-json`, and the tool calls in the stream are scored.
 
 ## Run it

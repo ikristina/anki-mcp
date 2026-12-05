@@ -10,7 +10,7 @@ My other Anki project: [anki-new-tab](https://github.com/ikristina/anki-new-tab)
 
 | Tool | What it does |
 |---|---|
-| `list_decks` | Decks with counts and `source` (`anki` / `yanki` = synced from Obsidian / `mixed`) |
+| `list_decks` | Decks with card counts |
 | `describe_deck` | Works out a deck's format: note types, fields, audio field and its source, code values (e.g. WordType), templates, tag patterns, samples |
 | `list_note_types` | Note types with fields in order and note counts; filter by name to also see template front/back fields. For empty decks or newly imported types |
 | `search_notes` | Anki search syntax, paginated compact previews |
@@ -19,10 +19,10 @@ My other Anki project: [anki-new-tab](https://github.com/ikristina/anki-new-tab)
 | `get_weak_cards` | Most-forgotten cards (lapses, then ease), optionally per deck |
 | `get_deck_profile` / `set_deck_profile` | Your saved per-deck conventions (note type, audio field + voice, how to fill each field, tags, rules). Stored in a local JSON file, not in Anki |
 | `add_audio` | Adds pronunciation audio to *existing* notes that lack it; dry run by default, batches of ≤50, skips notes that already have audio. `replace=True` re-voices them (e.g. after switching voice), and `texts` sets the spoken text per note (e.g. with macrons) |
-| `update_notes` | Edits fields of existing notes, adds tags or appends a local `image`; dry run by default with an old → new diff, tags `mcp-edited`, refuses Yanki notes and edits that would drop audio |
-| `delete_notes` | Permanently deletes notes by id (cards and history too); dry run by default, refuses Yanki notes. Only on the user's explicit request |
-| `move_cards` | Moves the cards matching an Anki search into another deck (history kept, normal sync); dry run by default with a count, the decks they come from and a sample; ≤200 cards per call, skips Yanki cards, refuses a Yanki target, keeps the semantic index's deck filter right |
-| `convert_notes` | Changes the note type of existing notes (cards and review history kept) with a field map. **High risk: Anki then requires a one-way full sync.** Dry run by default; the real run needs the user's confirmation that every device is synced, backs up the affected decks to `.apkg` first, refuses a first run over 20 notes (trial batch first), stops at the first error and logs to a history file. Refuses Yanki notes |
+| `update_notes` | Edits fields of existing notes, adds tags or appends a local `image`; dry run by default with an old → new diff, tags `mcp-edited`, refuses edits that would drop audio |
+| `delete_notes` | Permanently deletes notes by id (cards and history too); dry run by default. Only on the user's explicit request |
+| `move_cards` | Moves the cards matching an Anki search into another deck (history kept, normal sync); dry run by default with a count, the decks they come from and a sample; ≤200 cards per call, keeps the semantic index's deck filter right |
+| `convert_notes` | Changes the note type of existing notes (cards and review history kept) with a field map. **High risk: Anki then requires a one-way full sync.** Dry run by default; the real run needs the user's confirmation that every device is synced, backs up the affected decks to `.apkg` first, refuses a first run over 20 notes (trial batch first), stops at the first error and logs to a history file |
 | `restyle_note_type` | Changes an existing note type's CSS and card template HTML by exact-match patch (`old` must occur once) or full replace; read the current text with `list_note_types(name, full=True)`. Checks placeholders, lists the decks it affects, saves the old look to a backup first. Normal sync, no full sync |
 | `deck_options` | Reads or sets a deck's new cards/day and reviews/day. The limits live in a preset that decks share, so changing a shared one needs `change_shared_preset=True`. Per-deck "This deck" overrides are invisible to AnkiConnect |
 | `create_note_type` | Creates a note type (fields, card templates, styling) from arguments or a JSON file, e.g. `examples/note_types/english-vocab.json`. Dry run by default; checks every `{{placeholder}}`; refuses an existing name. Adding a note type most likely forces a one-way full sync, so the real run needs the user's confirmation that every device is synced. Never edits existing types |
@@ -30,12 +30,12 @@ My other Anki project: [anki-new-tab](https://github.com/ikristina/anki-new-tab)
 | `create_deck` | Creates an empty deck (and missing parents) so `add_notes` can use it; reports similar existing names, leaves an existing deck alone, supports `dry_run` |
 | `export_deck` | Writes a deck (with subdecks and media) to an `.apkg` file to share or back up; review history only if asked; never overwrites silently |
 | `sync` | Syncs desktop Anki with AnkiWeb (normal syncs only; refuses a full sync and says why), so notes added on a phone can be tidied and voiced remotely. See [docs/remote-from-phone.md](docs/remote-from-phone.md) |
-| `add_notes` | Batch add with validation, `dry_run`, duplicate check, auto-tag `mcp-added`, optional free TTS audio and a local `image`; refuses Yanki-owned decks. Warns (never blocks) about near-duplicates in any deck: the same word apart from article/case/accents (`cumbre` vs `la cumbre`), plus similar meaning when the [semantic index](#semantic-search-index-optional) is set up |
+| `add_notes` | Batch add with validation, `dry_run`, duplicate check, auto-tag `mcp-added`, optional free TTS audio and a local `image`. Warns (never blocks) about near-duplicates in any deck: the same word apart from article/case/accents (`cumbre` vs `la cumbre`), plus similar meaning when the [semantic index](#semantic-search-index-optional) is set up |
 
 Not sure what to ask for? [docs/capabilities.md](docs/capabilities.md) lists what's possible, what isn't yet, and what card-design terms mean.
 
 Skills in `.claude/skills/`:
-- `flashcards` routes cards: technical topics become markdown in the Obsidian vault (synced by Yanki), and everything else goes straight to Anki.
+- `flashcards` adds cards on any topic straight to Anki, following a short set of card-writing rules.
 - `language-cards` (`/language-cards <words>`) adds vocabulary with pronunciation audio to any language deck, following that deck's profile. If a deck has no profile yet, it works one out with `describe_deck` and asks you to confirm it. It also tidies cards you typed on your phone: fixes the text, adds audio and formats alternative answers.
 
 ## Installation
@@ -196,10 +196,6 @@ Any OTLP backend works (Jaeger, Honeycomb, Grafana Cloud…); the standard `OTEL
 - **Logs**: writes (notes added, voiced, updated, synced) and tool errors.
 
 Note contents are never recorded, but error messages can quote the word being voiced. Queries, troubleshooting, and how to add the same to your own MCP server: [docs/observability.md](docs/observability.md).
-
-### Obsidian (optional, for Yanki decks)
-
-This server never reads or writes Obsidian. It only spots Yanki decks (`source: yanki`) and refuses to add cards to them. To put new cards there, the agent has to write markdown into your vault by some other route: a separate Obsidian MCP server, or plain file access to the vault folder. Either works. A filesystem-based server such as [`obsidian-mcp`](https://www.npmjs.com/package/obsidian-mcp) (`claude mcp add obsidian -- npx -y obsidian-mcp /path/to/vault`) edits the files directly, so Obsidian doesn't need to be running. A server built on the Local REST API plugin needs Obsidian open but can also run commands. Either way, you still run **Yanki: Sync** in Obsidian to get the cards into Anki. Without either kind of access, the `flashcards` skill can still write cards for Anki-owned decks, but for Yanki decks it can only show you the markdown to paste in yourself.
 
 ## Deck profiles
 

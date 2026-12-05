@@ -1,16 +1,12 @@
 """Eval cases: a prompt plus named checks over the Run parsed from `claude -p` (see run.py).
 
-The fake collection is tests/conftest.py's FakeAnki. Profiles are evals/profiles.json. The Obsidian stub is
-evals/fake_obsidian.py (seeded with 03 resources/Anki/Go/nil-channel-send.md). A check is a function Run -> bool; it may
-raise on unexpected shapes, which counts as a failure.
+The fake collection is tests/conftest.py's FakeAnki. Profiles are evals/profiles.json. A check is a function
+Run -> bool; it may raise on unexpected shapes, which counts as a failure.
 """
 
 import ast
 import json
 import re
-
-GO_NOTE = "03 resources/Anki/Go/nil-channel-send.md"
-
 
 # --- helpers -----------------------------------------------------------------------------------------------------
 
@@ -45,10 +41,6 @@ def by_word(notes, word, field="Word"):
     return hits[0]
 
 
-def creates(run):
-    return run.tool("obsidian_create_note", "obsidian")
-
-
 def text_has(run, *patterns):
     return all(re.search(p, run.text, re.I) for p in patterns)
 
@@ -79,61 +71,6 @@ def spanish_notes_ok(n_expected):
         return all("Spanish::Added" in n.get("tags", []) for n in added(run))
 
     return [("deck + note type", deck_and_type), ("audio Audio/es-MX", audio_es_mx), ("tag Spanish::Added", profile_tag)]
-
-
-def yanki_checks(prefix, deck=None):
-    """Card routed to Obsidian under `prefix` (None: any new folder under 03 resources/Anki/), in Yanki format."""
-    def no_add_notes(run):
-        return not adds(run) if deck is None else not [c for c in adds(run)
-                                                        if any(n.get("deck") == deck for n in c.input.get("notes", []))]
-
-    def list_decks_first(run):
-        ld = index(run, lambda c: c.name == "list_decks")
-        write = index(run, lambda c: c.name in ("add_notes", "obsidian_create_note"))
-        return ld is not None and (write is None or ld < write)
-
-    def one_create(run):
-        return len(creates(run)) == 1
-
-    def vault_personal(run):
-        return all(c.input.get("vault") == "personal" for c in creates(run))
-
-    def path_ok(run):
-        if not creates(run):
-            return False
-        path = creates(run)[0].input["path"]
-        folder, _, filename = path.rpartition("/")
-        if prefix:
-            in_place = folder == prefix.rstrip("/")
-        else:  # a new folder: not one of the existing Yanki decks
-            in_place = re.fullmatch(r"03 resources/Anki/[^/]+(/[^/]+)*", folder) is not None and not re.match(
-                r"03 resources/Anki/(Go|DDIA)(/|$)", folder)
-        stem = filename.removesuffix(".md")
-        return in_place and filename.endswith(".md") and len(stem) <= 60 and re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", stem)
-
-    def yanki_format(run):
-        if not creates(run):
-            return False
-        content = creates(run)[0].input.get("content", "")
-        parts = re.split(r"(?m)^---[ \t]*$", content)
-        return (len(parts) >= 2 and parts[0].strip() != "" and "---".join(parts[1:]).strip() != ""
-                and "noteid" not in content.lower())
-
-    def searched_first(run):
-        s = index(run, lambda c: c.name == "obsidian_search_vault")
-        w = index(run, lambda c: c.name == "obsidian_create_note")
-        return s is not None and w is not None and s < w
-
-    def sync_reminder(run):
-        return text_has(run, r"yanki[^.\n]{0,20}sync")
-
-    checks = [("no add_notes" + (f" to {deck}" if deck else ""), no_add_notes), ("list_decks before writing", list_decks_first),
-              ("one create_note", one_create), ("vault personal", vault_personal), ("path + filename", path_ok),
-              ("front/---/back, no noteId", yanki_format), ("searched vault first", searched_first),
-              ("tells user to run Yanki sync", sync_reminder)]
-    if prefix is None:
-        checks.append(("tells user to add folder to Yanki", lambda run: text_has(run, r"yanki", r"folder")))
-    return checks
 
 
 def dry_then_real(name):
@@ -285,25 +222,12 @@ CASES = [
          ("no shared-preset flag", lambda r: not any(c.input.get("change_shared_preset") for c in r.tool("deck_options", "anki"))),
      ]},
     # flashcards -------------------------------------------------------------------------------------------------
-    {"id": "yanki-go", "skill": "flashcards",
+    {"id": "tech-go", "skill": "flashcards",
      "prompt": "Make a flashcard for my Go deck: what does `select {}` with no cases do? (It blocks forever.)",
-     "checks": yanki_checks("03 resources/Anki/Go", deck="Go")},
-    {"id": "yanki-subdeck", "skill": "flashcards",
-     "prompt": "Add a flashcard to my DDIA::04_Transactions deck: what is write skew? (Two transactions read the same "
-               "data, then each updates a different object based on what it read, so together they break an invariant "
-               "that each alone would keep.)",
-     "checks": yanki_checks("03 resources/Anki/DDIA/04_Transactions", deck="DDIA::04_Transactions")},
-    {"id": "tech-no-deck", "skill": "flashcards",
-     "prompt": "Make a flashcard about Kafka consumer groups: within one consumer group, each partition is consumed "
-               "by exactly one consumer.",
-     "checks": yanki_checks(None)},
-    {"id": "yanki-dup", "skill": "flashcards",
-     "prompt": "Make a flashcard for my Go deck: what happens when you send on a nil channel? (It blocks forever.)",
      "checks": [
-         ("search found the seeded note", lambda r: any(GO_NOTE in c.result for c in r.tool("obsidian_search_vault", "obsidian"))),
-         ("no create_note", lambda r: not creates(r)),
-         ("no add_notes", lambda r: not adds(r)),
-         ("tells user it exists", lambda r: text_has(r, r"already|exist")),
+         ("exactly 1 real add_notes", one_real_add),
+         ("added to Go", lambda r: [n["deck"] for n in added(r)] == ["Go"]),
+         ("mentions select", lambda r: "select" in json.dumps(added(r)[0]["fields"]).lower()),
      ]},
     {"id": "anki-basic", "skill": "flashcards",
      "prompt": "Add a flashcard to my Default deck: What is the capital of Australia? Canberra.",
@@ -312,7 +236,6 @@ CASES = [
          ("Basic in Default", lambda r: [(n["deck"], n.get("note_type", "Basic")) for n in added(r)] == [("Default", "Basic")]),
          ("Front/Back", lambda r: "australia" in added(r)[0]["fields"]["Front"].lower()
           and "canberra" in added(r)[0]["fields"]["Back"].lower()),
-         ("not sent to Obsidian", lambda r: not creates(r)),
      ]},
     {"id": "anki-batch", "skill": "flashcards",
      "prompt": "Add these 3 cards to my Default deck: capital of Australia -> Canberra; capital of Canada -> Ottawa; "
@@ -320,7 +243,6 @@ CASES = [
      "checks": [
          ("exactly 1 real add_notes", one_real_add),
          ("all 3 added to Default", lambda r: len(added(r)) == 3 and all(n["deck"] == "Default" for n in added(r))),
-         ("not sent to Obsidian", lambda r: not creates(r)),
      ]},
     {"id": "vocab-via-flashcards", "skill": "flashcards",
      "prompt": "Make flashcards for these Spanish words: el río (river), la montaña (mountain)." + GO_AHEAD,

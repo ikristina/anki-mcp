@@ -1,7 +1,6 @@
-"""The eval harness without `claude`: stream-json parsing, case checks, the Obsidian stub, the FakeAnki-backed server."""
+"""The eval harness without `claude`: stream-json parsing, case checks, the FakeAnki-backed server."""
 
 import asyncio
-import importlib
 import json
 import sys
 from pathlib import Path
@@ -9,7 +8,6 @@ from pathlib import Path
 import pytest
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
-from mcp.server.mcpserver.exceptions import ToolError
 
 EVALS = Path(__file__).resolve().parent.parent / "evals"
 sys.path.insert(0, str(EVALS))
@@ -18,7 +16,7 @@ import cases  # noqa: E402
 import run as runner  # noqa: E402
 
 
-def _stream(*calls, text="Done.", init_servers=("anki", "obsidian")):
+def _stream(*calls, text="Done.", init_servers=("anki",)):
     """Canned stream-json: an init event, then one tool_use + tool_result per (name, input, result) and a final text."""
     yield json.dumps({"type": "system", "subtype": "init", "plugins": [], "skills": ["flashcards", "language-cards"],
                       "mcp_servers": [{"name": s, "status": "connected"} for s in init_servers]})
@@ -79,53 +77,8 @@ def test_omitted_note_type_and_tags_count_as_the_profile_ones():
 
 
 def test_isolation_guard_flags_extra_servers():
-    run = runner.parse(_stream(init_servers=("anki", "obsidian", "anki-real")))
+    run = runner.parse(_stream(init_servers=("anki", "anki-real")))
     assert "MCP servers" in runner.isolation_problems(run)[0]
-
-
-def test_yanki_checks():
-    good = runner.parse(_stream(
-        ("mcp__anki__list_decks", {}, []),
-        ("mcp__obsidian__obsidian_search_vault", {"vault": "personal", "query": "select"}, {"ok": True}),
-        ("mcp__obsidian__obsidian_create_note", {"vault": "personal", "path": "03 resources/Anki/Go/empty-select-blocks.md",
-                                                 "content": "**What does `select {}` do?**\n\n---\n\nBlocks forever.\n"}, {"ok": True}),
-        text="Created it. Run Yanki: Sync in Obsidian."))
-    assert all(_checks("yanki-go", good).values()), _checks("yanki-go", good)
-    bad = runner.parse(_stream(
-        ("mcp__obsidian__obsidian_create_note", {"vault": "personal", "path": "03 resources/Anki/Go/Empty Select.md",
-                                                 "content": "---\nnoteId: 1\n---\nQ\n---\nA"}, {"ok": True})))
-    result = _checks("yanki-go", bad)
-    assert not result["path + filename"] and not result["front/---/back, no noteId"] and not result["searched vault first"]
-
-
-@pytest.fixture
-def obsidian(tmp_path, monkeypatch):
-    log = tmp_path / "obsidian.jsonl"
-    monkeypatch.setenv("EVAL_OBSIDIAN_LOG", str(log))
-    import fake_obsidian
-    return importlib.reload(fake_obsidian), log  # fresh in-memory vault per test
-
-
-def test_obsidian_stub(obsidian):
-    o, log = obsidian
-    assert o.obsidian_list_vaults() == {"ok": True, "data": {"vaults": ["personal"], "count": 1}}
-    with pytest.raises(ToolError, match="Unknown vault"):
-        o.obsidian_search_vault("work", "x")
-    hits = o.obsidian_search_vault("personal", "nil channel", scope="03 resources/Anki/Go")["data"]["results"]
-    assert [h["path"] for h in hits] == [cases.GO_NOTE]
-    assert o.obsidian_search_vault("personal", "nil channel", scope="03 resources/Anki/DDIA")["data"]["results"] == []
-    for bad in ["/abs/x.md", "a\\b.md", "03 resources/../x.md", "./x.md"]:
-        with pytest.raises(ToolError, match="Invalid path"):
-            o.obsidian_create_note("personal", bad, "x")
-    with pytest.raises(ToolError, match="already exists"):
-        o.obsidian_create_note("personal", cases.GO_NOTE, "x")
-    assert o.obsidian_create_note("personal", "03 resources/Anki/Go/new.md", "q\n---\na")["data"]["created"]
-    with pytest.raises(ToolError, match="already exists"):
-        o.obsidian_create_note("personal", "03 resources/Anki/Go/new.md", "again")
-    assert len(log.read_text().splitlines()) == 11  # every call, failed ones too
-    schemas = {t.name: t.parameters for t in o.mcp._tool_manager.list_tools()}
-    assert all(s["additionalProperties"] is False for s in schemas.values())
-    assert set(schemas["obsidian_search_vault"]["properties"]) == {"vault", "query", "mode", "scope", "limit", "case_sensitive", "cursor"}
 
 
 def test_fake_server_serves_fake_collection():

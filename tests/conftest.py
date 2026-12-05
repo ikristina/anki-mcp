@@ -27,14 +27,14 @@ MODELS = {
     "Basic": ["Front", "Back"],
     "Basic (and reversed card)": ["Front", "Back", "Audio"],
     "Spanish": ["Word", "Meaning", "WordType", "Gender", "Audio"],
-    "Yanki - Basic": ["Front", "Back", "YankiNamespace"],
+    "Ex-Yanki - Basic": ["Front", "Back", "YankiNamespace"],
     "Cloze": ["Text", "Back Extra"],
 }
 TEMPLATES = {
     "Basic": {"Card 1": [["Front"], ["Back"]]},
     "Basic (and reversed card)": {"Card 1": [["Front", "Audio"], ["Back"]], "Card 2": [["Back"], ["Front", "Audio"]]},
     "Spanish": {"Read": [["Word", "Audio"], ["Meaning"]], "Speak": [["Meaning"], ["Word", "Audio"]]},
-    "Yanki - Basic": {"Card 1": [["Front"], ["Back"]]},
+    "Ex-Yanki - Basic": {"Card 1": [["Front"], ["Back"]]},
     "Cloze": {"Cloze": [["Text"], ["Back Extra"]]},
 }
 
@@ -71,8 +71,8 @@ class FakeAnki:
                  {"Front": "Puella rosam amat.", "Back": "The girl loves the rose.", "Audio": "[sound:anki-mcp-x.m4a]"}, tags=["latin"])
         self.add("Languages::Latin", "Basic (and reversed card)", {"Front": "Socius", "Back": "Companion", "Audio": ""}, tags=["latin"])
         self.add("Languages::Latin", "Basic (and reversed card)", {"Front": "Marcum <b>excitamus</b>.", "Back": "We wake Marcus.", "Audio": ""}, tags=["latin"])
-        self.add("Go", "Yanki - Basic", {"Front": "Channels?", "Back": "Pipes.", "YankiNamespace": "ns"}, lapses=5)
-        self.add("DDIA::04_Transactions", "Yanki - Basic", {"Front": "Isolation?", "Back": "I in ACID", "YankiNamespace": "ns"}, lapses=2)
+        self.add("Go", "Ex-Yanki - Basic", {"Front": "Channels?", "Back": "Pipes.", "YankiNamespace": "ns"}, lapses=5)
+        self.add("DDIA::04_Transactions", "Ex-Yanki - Basic", {"Front": "Isolation?", "Back": "I in ACID", "YankiNamespace": "ns"}, lapses=2)
         self.add("Languages::_Pimsleur", "Basic", {"Front": "Hola", "Back": "Hi"})
 
     # --- helpers -------------------------------------------------------------------------------------------------
