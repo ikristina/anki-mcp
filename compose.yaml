@@ -16,13 +16,26 @@ services:
   anki-mcp:
     build: .
     network_mode: service:tailscale
-    depends_on: [tailscale]
+    depends_on:
+      tailscale: {condition: service_started}
+      redis: {condition: service_started, required: false}
     environment:
       ANKI_MCP_PUBLIC_URL: ${ANKI_MCP_PUBLIC_URL:?set it in .env, e.g. https://anki.tail1a2b.ts.net}
+      ANKI_MCP_REDIS_URL: ${ANKI_MCP_REDIS_URL:-}
     volumes:
       - anki-data:/data
+    restart: unless-stopped
+
+  # Semantic index (optional, needs ~1 GB of RAM): COMPOSE_PROFILES=rag and ANKI_MCP_REDIS_URL=redis://redis:6379 in .env.
+  redis:
+    image: redis:8
+    profiles: [rag]
+    command: redis-server --appendonly yes
+    volumes:
+      - redis-data:/data
     restart: unless-stopped
 
 volumes:
   tailscale:
   anki-data:
+  redis-data:

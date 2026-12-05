@@ -362,6 +362,10 @@ def _serve(args) -> None:
     from anki_mcp import telemetry
 
     telemetry.setup()
+    if os.environ.get("ANKI_BACKEND") == "ankiweb" and os.environ.get("ANKI_MCP_REDIS_URL"):
+        from anki_mcp import rag
+
+        rag.index_in_background()
     app = build_app(args.public_url, port=args.port)
     print(f"anki-mcp: serving {args.public_url.rstrip('/')}/mcp (listening on 127.0.0.1:{args.port})", file=sys.stderr)
     uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="info")

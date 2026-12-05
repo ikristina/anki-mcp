@@ -123,3 +123,19 @@ def test_store_media_keeps_the_name_it_was_given(col):
     import base64
     assert headless.invoke("storeMediaFile", filename="a.mp3", data=base64.b64encode(b"1").decode()) == "a.mp3"
     assert headless.invoke("storeMediaFile", filename="a.mp3", data=base64.b64encode(b"2").decode()) == "a.mp3"
+
+
+def test_the_server_indexes_its_own_copy_and_add_notes_uses_it(col, monkeypatch):
+    from test_rag import FakeEmbedder, MemoryStore
+
+    from anki_mcp import rag
+
+    store, emb = MemoryStore(), FakeEmbedder()
+    assert rag.sync_index(store, emb)["indexed"] == 1  # notesModTime and notesInfo answered by the headless copy
+    assert [it["deck"] for it in store.items.values()] == ["Spanish"]
+    monkeypatch.setenv("ANKI_MCP_REDIS_URL", "redis://redis:6379")
+    monkeypatch.setattr(rag, "get_store", lambda: store)
+    monkeypatch.setattr(rag, "get_embedder", lambda: emb)
+    out = add_notes([NoteInput(deck="Spanish", note_type="Basic", fields={"Front": "hola", "Back": "hello"})], dry_run=True,
+                    allow_duplicates=True)
+    assert "similar_check" not in out and emb.embedded[-1:] == ["hola | hello"]  # the semantic check ran

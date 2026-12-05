@@ -13,7 +13,9 @@ deck, so a moved note keeps its old `deck` in the index until the next `--full` 
 """
 
 import argparse
+import os
 import re
+import threading
 import sys
 import time
 from collections.abc import Callable, Iterable
@@ -28,7 +30,9 @@ DIM = 384
 INDEX = "idx:anki_notes"
 KEY_PREFIX = "anki:note:"
 META_KEY = "anki:index:meta"
-_BUILD_HINT = "Build or refresh the index with `uv run --extra rag anki-mcp-index` (Anki must be running)."
+_BUILD_HINT = ("The server re-indexes by itself every few minutes; try again later." if os.environ.get("ANKI_BACKEND") == "ankiweb"
+               else "Build or refresh the index with `uv run --extra rag anki-mcp-index` (Anki must be running).")
+INDEX_EVERY = 900  # seconds between background index runs in `anki-mcp http` (headless backend + ANKI_MCP_REDIS_URL)
 SIMILAR_THRESHOLD = 0.8  # starting value: a paraphrase-level match on MiniLM; related-but-different notes sit at 0.5-0.75
 # Exact search. HNSW (approximate) with Redis's default EF_RUNTIME of 10 got stuck in the 441 Georgian notes and missed
 # 'evitar' for "to avoid" (similarity 0.80 vs 0.54); brute force over ~10k x 384 floats takes milliseconds.
@@ -140,7 +144,7 @@ class RedisStore:
             import redis
         except ImportError as e:
             raise AnkiError("Semantic search needs the 'rag' extra: run `uv sync --extra rag` (or `uv run --extra rag ...`).") from e
-        self.url = url or os.environ.get("ANKI_MCP_REDIS_URL", "redis://127.0.0.1:6379")
+        self.url = url or os.environ.get("ANKI_MCP_REDIS_URL") or "redis://127.0.0.1:6379"
         self.index, self.prefix, self.meta_key = index, prefix, meta_key
         self.r = redis.Redis.from_url(self.url)
         try:
@@ -383,6 +387,23 @@ def find_similar(text: str, k: int = 5, deck: str | None = None, exclude_id: int
         hits = store.search(embedder.embed([text])[0], k + (1 if exclude_id else 0), deck)
         hits = [h for h in hits if h["note_id"] != exclude_id][:k]
         return {"results": hits, "index": info}
+
+
+def index_in_background(every: float = INDEX_EVERY) -> threading.Thread:
+    """Keep the index fresh from inside the server. With the headless backend a separate `anki-mcp-index` process would
+    open the same collection file as the server; in-process, it shares the server's collection and its lock."""
+
+    def loop():
+        while True:
+            try:
+                sync_index(get_store(), get_embedder())
+            except Exception:  # Redis down, AnkiWeb unreachable: log it, the tools keep working, retry next round
+                log.exception("background index run failed")
+            time.sleep(every)
+
+    t = threading.Thread(target=loop, name="rag-index", daemon=True)
+    t.start()
+    return t
 
 
 def main() -> None:

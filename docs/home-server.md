@@ -107,6 +107,23 @@ Once the laptop has run for about a week:
 2. Google Cloud console: delete the VM (turn off deletion protection first if it's on), then close the billing account
    or project so no charges appear later.
 
+## 7. Semantic search (optional)
+
+With 4 GB of RAM or more, the server can keep its own semantic index: `find_similar_notes` and the similar-meaning
+warning in `add_notes` then work with the Mac off. It adds a Redis container and uses about 1 GB of RAM.
+
+```bash
+cd ~/anki-mcp && git pull
+printf 'COMPOSE_PROFILES=rag\nANKI_MCP_REDIS_URL=redis://redis:6379\n' >> .env
+docker compose up -d --build
+docker compose logs -f anki-mcp | grep -i index   # wait for "indexed {...}", then Ctrl-C
+```
+
+The first run downloads the embedding model (about 200 MB) and embeds every note, about 5 to 15 minutes on an old
+laptop. After that the server re-indexes new and changed notes every 15 minutes, so a card added a minute ago may not
+show up in `find_similar_notes` yet. To check: ask the connector for `find_similar_notes` with a word you know is in a
+deck. To turn it off, remove the two lines from `.env` and run `docker compose up -d --remove-orphans`.
+
 ## Day to day
 
 Same table as [hosting.md → Day to day](hosting.md#day-to-day). In addition:

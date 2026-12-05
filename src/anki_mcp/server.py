@@ -597,7 +597,7 @@ def _similar_warnings(addable, notes, field_cache) -> tuple[dict[int, list[dict]
         first = notes[i].fields.get(field_cache[notes[i].note_type][0], "")
         if hits := rag.lexical_matches(invoke, first, deck=scope[i]):
             found[i] = hits
-    if os.environ.get("ANKI_BACKEND") == "ankiweb":  # the semantic index mirrors desktop Anki's note ids, not this copy's
+    if os.environ.get("ANKI_BACKEND") == "ankiweb" and not os.environ.get("ANKI_MCP_REDIS_URL"):  # no index on this server
         return {i: hits[:3] for i, hits in found.items()}, None
     skipped = None
     try:

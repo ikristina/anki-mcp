@@ -13,12 +13,13 @@ RUN UV_TOOL_DIR=/opt/uv-tools UV_TOOL_BIN_DIR=/usr/local/bin uv tool install pip
 
 WORKDIR /app
 COPY pyproject.toml uv.lock LICENSE ./
-RUN uv sync --frozen --no-dev --extra headless --no-install-project
+RUN uv sync --frozen --no-dev --extra headless --extra rag --no-install-project
 COPY src ./src
-RUN uv sync --frozen --no-dev --extra headless
+RUN uv sync --frozen --no-dev --extra headless --extra rag
 
 RUN useradd --uid 1000 --home-dir /data --create-home anki
 USER anki
-ENV HOME=/data PATH=/app/.venv/bin:$PATH ANKI_BACKEND=ankiweb
+# The embedding model (semantic index, if ANKI_MCP_REDIS_URL is set) is cached in the volume, not re-downloaded.
+ENV HOME=/data PATH=/app/.venv/bin:$PATH ANKI_BACKEND=ankiweb FASTEMBED_CACHE_PATH=/data/.cache/fastembed
 VOLUME /data
 CMD ["anki-mcp", "http"]

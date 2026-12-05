@@ -5,6 +5,7 @@ Notable changes to anki-mcp, newest first. The format follows [Keep a Changelog]
 ## Unreleased
 
 ### Changed
+- **Semantic index on the headless server.** With `COMPOSE_PROFILES=rag` and `ANKI_MCP_REDIS_URL=redis://redis:6379` in `.env`, Compose starts a Redis container and `anki-mcp http` indexes its own collection copy in the background every 15 minutes, so `find_similar_notes` and `add_notes`'s similar-meaning warning work with the Mac off. The image now includes the `rag` extra; without those two settings nothing changes. Guide: [docs/home-server.md](docs/home-server.md#7-semantic-search-optional).
 - `restyle_note_type` accepts CSS-only edits on Yanki note types (`Yanki - Basic`, …), so Obsidian-synced cards can get a new look; their templates stay refused. Yanki's sync keeps the CSS (only its `yanki style` command resets it).
 - `update_notes` lets a `[sound:]` tag move to another field of the same note (e.g. from `Back` into a new `Audio` field); removing it from the note is still refused.
 

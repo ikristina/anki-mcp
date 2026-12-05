@@ -376,6 +376,7 @@ _ACTIONS = {
     "findNotes": lambda col, query: list(col.find_notes(query)),
     "findCards": lambda col, query: list(col.find_cards(query)),
     "notesInfo": lambda col, notes: [_note_info(col, n) for n in notes],
+    "notesModTime": lambda col, notes: [{"noteId": n, "mod": col.get_note(n).mod} for n in notes],
     "cardsInfo": _cards_info,
     "modelNames": lambda col: [m.name for m in col.models.all_names_and_ids()],
     "modelFieldNames": lambda col, modelName: col.models.field_names(_model(col, modelName)),
