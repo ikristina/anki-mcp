@@ -1112,7 +1112,7 @@ def convert_notes(
     field_map: Annotated[dict[str, str], Field(description="{target field: source field}. Target fields left out stay empty. E.g. {'Word': 'Front', 'Meaning': 'Back'}.")],
     dry_run: Annotated[bool, Field(description="Default True: plan only, nothing changes. Set False to convert.")] = True,
     limit: Annotated[int | None, Field(ge=1, le=MAX_CONVERT, description="Convert at most this many notes (a trial batch, e.g. 5).")] = None,
-    drop_fields: Annotated[list[str], Field(description="Source fields that are not mapped and whose content the user agreed to lose.")] = [],
+    drop_fields: Annotated[list[str] | None, Field(description="Source fields that are not mapped and whose content the user agreed to lose.")] = None,
     confirm_all_devices_synced: Annotated[bool, Field(description="Only True once the user confirmed that every device (phone too) is fully synced.")] = False,
 ) -> dict:
     """Change the note type of existing notes, keeping their cards and review history (e.g. Basic -> a vocabulary type).
@@ -1188,7 +1188,7 @@ def convert_notes(
     if needs_trial:
         raise AnkiError(f"{len(notes)} notes is more than the {CONVERT_TRIAL}-note trial limit and no '{source}' -> '{target_note_type}' "
                         "conversion has been done yet. Convert a few first (limit=5), have the user check them in Anki, then run the rest.")
-    if lost := sorted(set(would_lose) - set(drop_fields)):
+    if lost := sorted(set(would_lose) - set(drop_fields or [])):
         raise AnkiError(f"Source fields {lost} are not mapped and have content that would be lost. Map them in field_map, or list "
                         "them in drop_fields if the user agreed to lose them.")
     if not confirm_all_devices_synced:
