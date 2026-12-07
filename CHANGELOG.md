@@ -4,6 +4,10 @@ Notable changes to anki-mcp, newest first. The format follows [Keep a Changelog]
 
 ## Unreleased
 
+### Fixed
+- **New decks start with questions over claude.ai too.** The `new-deck` interview lived only in a Claude Code skill, and skills don't reach claude.ai connectors, so a request for a deck went straight to cards. The server instructions and `create_deck`'s description now carry the steps: ask about purpose, scope, size, card content and look (with options), show 2-3 mockups at phone width, then create the note type, deck and profile.
+- `create_note_type` with the headless backend (`ANKI_BACKEND=ankiweb`) no longer passes its dry run and then fails: the dry run returns `backend_unsupported` with the way out (restyle an unused note type with the same fields, or use desktop Anki), and the real run refuses with the same message.
+
 ### Removed
 - **Yanki (Obsidian) support.** The user stopped syncing cards from Obsidian and renamed the `Yanki - Basic` note type, so those decks are ordinary Anki decks now. `list_decks` and `describe_deck` no longer report `source`; `add_notes`, `update_notes`, `delete_notes`, `move_cards`, `convert_notes`, `add_audio` and `restyle_note_type` no longer treat `Yanki - …` notes specially; `suspend_cards` drops `yanki_cards`. The `flashcards` skill adds every card to Anki. The eval Obsidian stub and its four cases are gone (one new case, `tech-go`, adds a Go card through `add_notes`).
 
