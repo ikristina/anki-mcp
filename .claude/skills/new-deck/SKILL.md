@@ -36,7 +36,8 @@ Done when you can say in one sentence what a card asks and what its answer conta
 
 Propose fields and card types from that sentence, using the vocabulary in `docs/capabilities.md` ("Designing a deck").
 Ask only where there's a real choice: one direction or both, typing, an image field, a short "why / context" line on
-the back. Plain front/back is a fine answer; then the new note type just has `Front` and `Back`.
+the back. Technical decks: ask whether cards whose answer is a structure or flow get diagrams (the `diagrams` skill;
+inline in the answer field, so no extra field is needed), and put that rule in the profile in step 5. Plain front/back is a fine answer; then the new note type just has `Front` and `Back`.
 
 Done when fields and card templates are fixed.
 
@@ -65,6 +66,6 @@ Done when the user says the look is right. Each change request means a new previ
    conventions from steps 1–2, so later card adding follows them.
 4. Existing notes that should move to the new type go through `convert_notes`, only after the user agreed to that
    plan; it enforces its own backup and trial batch. If the deck holds technical facts, then offer to fact-check its
-   notes with the `check-cards` skill.
+   notes with the `check-cards` skill, and to look for cards that would benefit from a diagram with the `diagrams` skill.
 
 Done when the note type, deck and profile exist and the user knows which manual sync steps remain.

@@ -22,7 +22,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 RESULTS = ROOT / "evals" / "results"
 EXPECTED_SERVERS = {"anki"}
-REPO_SKILLS = {"flashcards", "language-cards", "new-deck", "check-cards"}
+REPO_SKILLS = {"flashcards", "language-cards", "new-deck", "check-cards", "diagrams"}
 # Skills bundled with Claude Code 2.1.x, seen in probe runs' init events (plugin-authoring appeared in 2.1.286, claude-approvals by 2.1.333). Anything else (user skills, plugin skills)
 # would change model behavior, so it fails the isolation check. Extend this when Claude Code ships new built-ins.
 BUILTIN_SKILLS = {"deep-research", "design", "design-sync", "dataviz", "update-config", "verify", "debug", "code-review",

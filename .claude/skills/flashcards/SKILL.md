@@ -16,7 +16,9 @@ user which existing deck, don't invent one.
 
 - One `add_notes` call for the whole batch; run with `dry_run: true` first when deck or fields are uncertain.
 - Default note type `Basic` (`Front`/`Back`). For other note types, check fields via `search_notes` on the deck.
-- A picture helps (a diagram, a face, a place): put it in a field with the note's `image` (`{"field": ..., "path": <absolute local file>}`).
+- A picture helps (a face, a place): put it in a field with the note's `image` (`{"field": ..., "path": <absolute local file>}`).
+- Technical cards whose answer is a structure, flow or shape (architecture, protocol, states, a data structure) get a
+  hand-drawn diagram: follow the `diagrams` skill's triage and recipe, and add it in the same `add_notes` call.
 
 ## 3. Card quality
 

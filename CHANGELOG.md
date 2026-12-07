@@ -4,6 +4,9 @@ Notable changes to anki-mcp, newest first. The format follows [Keep a Changelog]
 
 ## Unreleased
 
+### Added
+- **`diagrams` skill** (`/diagrams <deck, ids or search>`): lists the cards whose answer is a structure, flow or shape, draws Excalidraw-style inline SVG for the ones you pick (recipe in its `svg.md`), previews them at 375px in light and night mode, then appends them to the answer field with `update_notes`. The SVG uses `currentColor` and the deck's font, so it follows night mode; it needs no new field, no schema change and no media upload, so it works on `anki-remote` too. Web pictures go through `image.url`. `flashcards` draws one when writing such cards, and `new-deck` asks about diagrams for technical decks. First used on the Observability deck: 16 diagrams, plus Virgil's `@font-face` in `Ex-Yanki - Basic`'s CSS.
+
 ### Fixed
 - **New decks start with questions over claude.ai too.** The `new-deck` interview lived only in a Claude Code skill, and skills don't reach claude.ai connectors, so a request for a deck went straight to cards. The server instructions and `create_deck`'s description now carry the steps: ask about purpose, scope, size, card content and look (with options), show 2-3 mockups at phone width, then create the note type, deck and profile.
 - `create_note_type` with the headless backend (`ANKI_BACKEND=ankiweb`) no longer passes its dry run and then fails: the dry run returns `backend_unsupported` with the way out (restyle an unused note type with the same fields, or use desktop Anki), and the real run refuses with the same message.
