@@ -41,6 +41,12 @@ class DeckProfile(BaseModel):
     conventions: list[str] = Field(
         default_factory=list, description="Free-form rules, e.g. 'Tag duolingo if the sentence comes from Duolingo.'"
     )
+    reference_library: list[str] = Field(
+        default_factory=list,
+        description="Absolute paths of local book folders the check-cards skill greps before the web. Each holds INDEX.md "
+        "(titles, text files, chapters) and text/*.txt with '=== page N ===' or '=== section N: <title> ===' markers. "
+        "Paths on the machine running Claude Code, not the server: they are stored as given and never checked here.",
+    )
 
 
 def path() -> Path:

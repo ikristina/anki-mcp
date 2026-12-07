@@ -28,6 +28,7 @@ Last updated: 2026-12-01 (headless AnkiWeb backend, Phases 6.1–6.3 with Docker
 | "Sync" | Normal sync with AnkiWeb (never a full one) | `sync` |
 | "What does deck X look like?" | Note types, fields, audio, tag patterns, samples | `describe_deck`, `list_note_types` |
 | "Remember how this deck works" | Saves conventions (voice, field rules, tags, whether duplicate checks look at the whole collection or only that deck: `similar_scope`, and whether the deck is in the semantic index at all: `semantic_index`) for next time | `set_deck_profile` |
+| "Check deck X against my books" | `check-cards` greps the deck profile's `reference_library` (local book folders with `INDEX.md` and `text/*.txt`, on the machine running Claude Code) before the web, and cites title + page or section | `set_deck_profile`, `get_deck_profile` |
 
 Safety defaults: tools that change note types report `full_sync_pending` (read from the collection file), and `sync` refuses while one is pending. Writes are dry runs first, everything added is tagged `mcp-added` (edited: `mcp-edited`, converted: `mcp-converted`).
 

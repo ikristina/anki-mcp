@@ -81,3 +81,11 @@ def test_save_keeps_a_symlinked_profiles_file_linked(tmp_path, monkeypatch):
     monkeypatch.setenv("ANKI_MCP_PROFILES", str(link))
     profiles.save({"Default": profiles.DeckProfile(note_type="Basic")})
     assert link.is_symlink() and "Basic" in shared.read_text()
+
+
+def test_reference_library_is_stored_as_given_and_never_checked(anki):
+    # The path lives on the Claude Code machine; the server may run elsewhere, so it must not look for it.
+    lib = "/nowhere/on/this/server/library"
+    set_deck_profile(LATIN, DeckProfile(reference_library=[lib]))
+    set_deck_profile(LATIN, DeckProfile(tags=["latin"]))  # a merge keeps it
+    assert get_deck_profile(LATIN)["profile"] == {"tags": ["latin"], "reference_library": [lib]}
