@@ -844,6 +844,30 @@ def add_audio(
 
 EDITED_TAG = "mcp-edited"
 DIFF_CHARS = 300
+DIFF_CONTEXT = 40
+
+
+def _diff_preview(old: str, new: str) -> dict:
+    """Old and new values for update_notes' diff, cut to the part that changed.
+
+    Values up to DIFF_CHARS are shown whole. Longer ones lose their common prefix and suffix, keeping
+    DIFF_CONTEXT characters on each side, so notes that share long boilerplate (e.g. an HTML header) still
+    show the edit. Each side is capped at DIFF_CHARS; cuts are marked with '…'.
+    """
+    if len(old) <= DIFF_CHARS and len(new) <= DIFF_CHARS:
+        return {"old": old, "new": new}
+    p = len(os.path.commonprefix([old, new]))
+    s = len(os.path.commonprefix([old[p:][::-1], new[p:][::-1]]))
+    start = max(0, p - DIFF_CONTEXT)
+
+    def cut(v: str) -> str:
+        end = min(len(v), len(v) - s + DIFF_CONTEXT)
+        piece, tail = v[start:end], end < len(v)
+        if len(piece) > DIFF_CHARS:
+            piece, tail = piece[:DIFF_CHARS], True
+        return ("…" if start else "") + piece + ("…" if tail else "")
+
+    return {"old": cut(old), "new": cut(new)}
 
 
 class NoteUpdate(BaseModel):
@@ -867,7 +891,8 @@ def update_notes(
     Read the notes with get_notes(raw=True) first, so formatting and [sound:] tags aren't lost. Refused per note:
     unknown fields and edits that would remove a [sound:] tag from the note (moving it to another field is fine)
     (audio is only added, via add_audio). Changed notes get the tag 'mcp-edited'. Review history is untouched.
-    Dry run by default: show the user the old -> new diff, then call again with dry_run=False.
+    Dry run by default: show the user the old -> new diff, then call again with dry_run=False. In `changes`, values
+    over 300 characters are cut to the changed part with a little context; '…' marks a cut.
     `image` appends a local picture to a field (stored in Anki's media folder on the real run).
     """
     found = {n["noteId"]: n for n in invoke("notesInfo", notes=[u.note_id for u in updates]) if n.get("noteId")}
@@ -906,7 +931,7 @@ def update_notes(
             results.append({"note_id": u.note_id, "status": "unchanged"})
             continue
         entry = {"note_id": u.note_id, "status": "would_update" if dry_run else "updated",
-                 "changes": {f: {"old": n["fields"][f]["value"][:DIFF_CHARS], "new": v[:DIFF_CHARS]} for f, v in new.items()}}
+                 "changes": {f: _diff_preview(n["fields"][f]["value"], v) for f, v in new.items()}}
         if tags:
             entry["add_tags"] = tags
         results.append(entry)
