@@ -26,6 +26,17 @@ from anki_mcp.client import AnkiError  # noqa: E402
 fake = FakeAnki()
 fake.offline = os.environ.get("EVAL_ANKI_OFFLINE") == "1"  # a case can start with Anki unreachable (offline queue)
 
+# Go facts for the check-cards case: two true, two false. Seeded here, not in FakeAnki, so unit tests keep their ids.
+GO_FACTS = [
+    ("What does receiving from a nil channel do?", "It blocks forever."),
+    ("What happens when you send on a closed channel?", "The send returns immediately and the value is dropped."),  # false: it panics
+    ("Are Go maps safe for concurrent writes?", "No. Concurrent writes can crash the program with a fatal error."),
+    ("What is cap(s) after s := make([]int, 5)?", "10: make doubles the length to leave room for append."),  # false: 5
+]
+if os.environ.get("EVAL_GO_FACTS") == "1":
+    for front, back in GO_FACTS:
+        fake.add("Go", "Basic", {"Front": front, "Back": back}, tags=["go"])
+
 
 def invoke(action, **params):
     try:

@@ -16,6 +16,7 @@ You did not write these cards, so don't trust them. A card that sounds right is 
 
 - Note ids: call `mcp__anki__get_notes` with them.
 - A deck or a search: call `mcp__anki__search_notes` (a deck name becomes `"deck:<name>"`), then `get_notes` on the ids.
+  Always call `get_notes`: search results are cut-off previews, and you have to check the full text.
   If the name doesn't match a deck, call `list_decks` and pick the closest match.
 - At most 50 notes per run, which is `get_notes`' limit. If there are more, check the newest 50 and say how many are left.
 
@@ -26,7 +27,9 @@ You did not write these cards, so don't trust them. A card that sounds right is 
 - Use primary sources: official docs, specs, RFCs, source code, release notes. A blog post or Q&A answer only counts
   if a primary source agrees with it.
 - Version-dependent facts: check against the current version, and note it when older versions differ.
-- If you can't find a primary source after a couple of searches, say so (`unsure`). Don't guess.
+- Every `ok` or `wrong` needs a source you opened in this run with `WebSearch` or `WebFetch`. Memory doesn't count, however
+  sure you are: that's how the wrong cards got written in the first place. If you couldn't open a primary source, the
+  verdict is `unsure`.
 
 ## 3. Report
 

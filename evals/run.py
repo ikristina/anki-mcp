@@ -22,7 +22,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 RESULTS = ROOT / "evals" / "results"
 EXPECTED_SERVERS = {"anki"}
-REPO_SKILLS = {"flashcards", "language-cards"}
+REPO_SKILLS = {"flashcards", "language-cards", "new-deck", "check-cards"}
 # Skills bundled with Claude Code 2.1.x, seen in probe runs' init events (plugin-authoring appeared in 2.1.286, claude-approvals by 2.1.333). Anything else (user skills, plugin skills)
 # would change model behavior, so it fails the isolation check. Extend this when Claude Code ships new built-ins.
 BUILTIN_SKILLS = {"deep-research", "design", "design-sync", "dataviz", "update-config", "verify", "debug", "code-review",
@@ -117,12 +117,15 @@ def workdir(model: str, anki_env: dict | None = None) -> Path:
     return d
 
 
-def claude(prompt: str, model: str, timeout: int = 600, anki_env: dict | None = None) -> tuple[Run, list[str]]:
+def claude(prompt: str, model: str, timeout: int = 600, anki_env: dict | None = None,
+           web: bool = False) -> tuple[Run, list[str]]:
+    """web=True allows WebSearch/WebFetch (check-cards needs sources); every other case runs without the internet."""
     d = workdir(model, anki_env)
+    web_tools = ["WebFetch", "WebSearch"]
     cmd = ["claude", "-p", prompt, "--model", model, "--output-format", "stream-json", "--verbose",
            "--strict-mcp-config", "--mcp-config", str(d / "mcp.json"), "--setting-sources", "project",
-           "--allowedTools", "mcp__anki__*", "Skill",
-           "--disallowedTools", "Bash", "Write", "Edit", "NotebookEdit", "WebFetch", "WebSearch",
+           "--allowedTools", "mcp__anki__*", "Skill", *(web_tools if web else []),
+           "--disallowedTools", "Bash", "Write", "Edit", "NotebookEdit", *([] if web else web_tools),
            "--no-session-persistence", "--max-budget-usd", "2"]
     try:
         out = subprocess.run(cmd, cwd=d, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL).stdout
@@ -146,7 +149,7 @@ def score(case: dict, run: Run) -> dict:
 
 def one(case: dict, model: str, rep: int) -> dict:
     t = time.time()
-    run, lines = claude(case["prompt"], model, anki_env=case.get("anki_env"))
+    run, lines = claude(case["prompt"], model, anki_env=case.get("anki_env"), web=case.get("web", False))
     problems = isolation_problems(run)
     checks = {} if problems else score(case, run)
     return {

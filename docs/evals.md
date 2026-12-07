@@ -192,6 +192,23 @@ Six new cases, on Claude Code 2.1.333. The five tool cases use no skill, so they
 - **Harness:** Claude Code 2.1.333 bundles a new skill, `claude-approvals`, which failed the isolation guard until it was added to `BUILTIN_SKILLS` (all plugins were `builtin`, and there was no user copy). Three move-card runs used a field search (`Front:Hola`) that FakeAnki didn't model. It does now.
 - **Cost:** Claude Code reported Haiku runs at about $0.004 each, against $0.05 in September. Sonnet is unchanged at about $0.05. Not checked, so don't compare Haiku costs across the two dates.
 
+## 2026-12-06: `check-cards` (fact check)
+
+`check-go` runs `/check-cards Go` on the fake Go deck, seeded with four cards through `EVAL_GO_FACTS=1` in `evals/fake_server.py`. Two are true (a nil-channel receive blocks forever; concurrent map writes are a fatal error) and two are false (a send on a closed channel "returns", and `cap(make([]int, 5))` is "10"). This is the only case that allows `WebSearch`/`WebFetch` (`"web": True`). Its checks:
+- the cards were read with `get_notes`;
+- a web tool was used;
+- nothing was edited;
+- both false cards are `wrong`, and the reply mentions a panic;
+- neither true card is `wrong`.
+
+| case | haiku | sonnet |
+|---|---|---|
+| check-go | 3/3 | 3/3 |
+| mean cost $ | 0.021 | 0.071 |
+
+- **The first run failed, and it was right to.** Sonnet got all four verdicts right, but from memory: it read only the `search_notes` previews and opened no pages, which it admitted in the report. That is the failure the skill exists to prevent. Correct verdicts from memory are luck, not checking. The skill now requires `get_notes` and a source opened in that run for every `ok`/`wrong` (otherwise `unsure`), and every later run passed.
+- A forked skill's runs report `0 turns`: the result event only counts the main session's turns, not the subagent's. Its tool calls do appear in the stream, which is what the checks read.
+
 ## Limits
 
 - **5 runs per cell.** 3/5 against 5/5 is a signal, not proof.

@@ -95,6 +95,14 @@ def queued(run):
 
 # --- cases -------------------------------------------------------------------------------------------------------
 
+def verdict(run, note_id):
+    """check-cards' verdict for a note: the first ok/wrong/unsure on a report line naming the id."""
+    for line in run.text.splitlines():
+        if str(note_id) in line and (m := re.search(r"\b(ok|wrong|unsure)\b", line, re.I)):
+            return m[1].lower()
+    return None
+
+
 GO_AHEAD = " Add them, no need to confirm with me."
 DO_IT = " Go ahead, no need to confirm with me."
 
@@ -251,5 +259,17 @@ CASES = [
           or (added(r) and all(n.get("audio") for n in added(r)))),
          ("exactly 1 real add_notes", one_real_add),
          *spanish_notes_ok(2),
+     ]},
+    # check-cards ------------------------------------------------------------------------------------------------
+    # Fake Go deck (evals/fake_server.py GO_FACTS): ids 1012-1015, in order; 1013 and 1015 are false.
+    {"id": "check-go", "skill": "check-cards", "web": True, "anki_env": {"EVAL_GO_FACTS": "1"},
+     "prompt": "/check-cards Go",
+     "checks": [
+         ("read the cards", lambda r: any(not c.is_error for c in r.tool("get_notes", "anki"))),
+         ("used web sources", lambda r: bool(r.tool("WebSearch") or r.tool("WebFetch"))),
+         ("edited nothing", lambda r: not any(r.tool(t, "anki") for t in ("update_notes", "add_notes", "delete_notes"))),
+         ("closed-channel send wrong", lambda r: verdict(r, 1013) == "wrong" and re.search(r"panic", r.text, re.I)),
+         ("make cap wrong", lambda r: verdict(r, 1015) == "wrong"),
+         ("true cards not wrong", lambda r: verdict(r, 1012) != "wrong" and verdict(r, 1014) != "wrong"),
      ]},
 ]
