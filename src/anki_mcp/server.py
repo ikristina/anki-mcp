@@ -38,7 +38,10 @@ mcp = MCPServer(
     instructions="Access to the user's local Anki flashcard collection. Call list_decks first to learn exact deck "
     "names. Before adding notes to a deck, call get_deck_profile and follow the user's saved conventions. Search "
     "results are previews; use get_notes for full content. When creating several cards, send them in one add_notes "
-    "call, and use dry_run=True first if unsure about deck or field names.",
+    "call, and use dry_run=True first if unsure about deck or field names. A request for a new deck is a design job, "
+    "not a one-step create: before create_deck, ask the user what the deck is for, what it covers, how big it should be, "
+    "what each card shows and how it should look (with options, skipping what they already said), show mockups of the "
+    "look, and add cards only after they pick. create_deck's description has the steps.",
     middleware=[telemetry.ToolMetrics()],
 )
 READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=False)
@@ -1286,6 +1289,8 @@ def create_note_type(
     preview) first. Adding a note type is a schema change, so Anki will most likely require a one-way full sync
     afterwards: the real run needs the user's confirmation that every device is synced, then the `next` steps are manual.
     It never edits existing note types, and never touches notes. Use convert_notes to move notes into the new type.
+    With the headless backend (ANKI_BACKEND=ankiweb) it can't create one: the dry run says so (`backend_unsupported`)
+    and the real run refuses; restyle an unused note type with the same fields instead, or use desktop Anki.
     """
     spec: dict = {}
     if definition_file:
@@ -1326,6 +1331,16 @@ def create_note_type(
         out["fonts"] = sorted(font_names.values())
         if missing := [n for n in out["fonts"] if n not in css]:
             out["warning"] = f"The CSS never mentions {missing}; reference each as url('{missing[0]}') in an @font-face rule."
+    if os.environ.get("ANKI_BACKEND") == "ankiweb":
+        msg = ("This server runs the headless AnkiWeb backend, which can't create note types (that forces a one-way full sync). "
+               "Either restyle an existing note type that has the same fields and no notes (list_note_types shows fields and note "
+               "counts; restyle_note_type changes only its look, with a normal sync), or create this one through desktop Anki. Tell "
+               "the user which, before going on.")
+        if not dry_run:
+            raise AnkiError(msg)
+        out["backend_unsupported"] = msg
+        out["next"] = "Not creatable here: " + msg
+        return out
     if dry_run:
         out["next"] = ("Show the user this plan. Adding a note type most likely forces a one-way full sync, so ask them to sync every device "
                        "first, then call again with dry_run=False and confirm_all_devices_synced=True.")
@@ -1544,7 +1559,19 @@ def create_deck(
 
     Only when the user asked for a new deck: check list_decks first, since a similar name usually means the deck
     already exists under a slightly different name. An existing deck is left as is (created=False).
-    After creating a deck for a language, propose a deck profile (see get_deck_profile).
+
+    A new deck is a design job. Before writing any cards, ask the user, as multiple-choice questions with 2-4 options
+    each and skipping whatever their request already answers:
+    1. Purpose: what the deck is for (an exam, interview prep, a trip or event, curiosity). It sets how much a card holds.
+    2. Scope: what it covers and which kinds of facts, in the subject's own terms (for history: period, dates or culture).
+    3. Size: roughly how many cards.
+    4. Card content: what the front asks and what the back holds (e.g. a short answer, a context line, a source link),
+       one direction or both, typing, images, audio.
+    5. Look: the style and mood of the cards (paper, index card, hand-drawn, minimal, terminal, postcard...). Show 2-3
+       mockups of the sample card at phone width, light and night mode, and let the user pick.
+    Then create the note type (create_note_type, or restyle_note_type on an unused type with the same fields when
+    create_note_type isn't available), the deck, and a profile with the answers (set_deck_profile), and add the cards.
+    Language decks follow the language conventions instead (direction, audio, typing, examples): ask about the look only.
     """
     name = deck.strip()
     parts = name.split("::")

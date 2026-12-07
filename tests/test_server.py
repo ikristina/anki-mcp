@@ -630,6 +630,24 @@ def invoke_names(anki):
     return anki.a_modelFieldNames("Mini Vocab") == ["Word", "Meaning"]
 
 
+def test_create_note_type_on_the_ankiweb_backend_points_to_restyling(anki, monkeypatch):
+    monkeypatch.setenv("ANKI_BACKEND", "ankiweb")
+    out = server.create_note_type(**SIMPLE)
+    assert "can't create note types" in out["backend_unsupported"] and "restyle_note_type" in out["next"]
+    with pytest.raises(AnkiError, match="restyle an existing note type"):
+        server.create_note_type(**SIMPLE, dry_run=False, confirm_all_devices_synced=True)
+    assert anki.created_model is None and "createModel" not in anki.calls
+
+
+def test_new_decks_start_with_an_interview():
+    # Over claude.ai only tool descriptions and server instructions reach the model (skills don't), so the
+    # new-deck questions have to live there.
+    doc = server.create_deck.__doc__
+    for topic in ("Purpose", "Scope", "Size", "Card content", "Look", "mockups"):
+        assert topic in doc
+    assert "before create_deck" in server.mcp.instructions
+
+
 def test_create_note_type_checks_placeholders_and_names(anki):
     bad = server.CardTemplate(name="Card 1", front="{{Wrod}}", back="{{Meaning}}")
     with pytest.raises(AnkiError, match="front uses none of the fields"):

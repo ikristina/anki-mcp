@@ -56,7 +56,9 @@ Done when the user says the look is right. Each change request means a new previ
 ## 5. Create
 
 1. Write the definition JSON (name, fields, templates, css, optional `font_files`) in the scratchpad and call
-   `mcp__anki__create_note_type` with `definition_file`, dry run. Show the plan.
+   `mcp__anki__create_note_type` with `definition_file`, dry run. Show the plan. If it returns `backend_unsupported`
+   (headless AnkiWeb backend), restyle an unused note type with the same fields instead (`restyle_note_type`, normal
+   sync), and put the HTML for extra parts (labels, source line) inside the fields.
 2. Adding a note type forces a one-way full sync: ask the user to sync the phone and desktop first. Once they confirm,
    call it again with `dry_run=False, confirm_all_devices_synced=True`, then pass on its `next` steps.
 3. `mcp__anki__create_deck`, then `mcp__anki__set_deck_profile` with the note type, field descriptions, tags and the

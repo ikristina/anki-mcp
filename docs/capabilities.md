@@ -2,7 +2,7 @@
 
 A plain-language map of what this server lets an agent do with your Anki collection, what it can't do yet, and what the design vocabulary means. **Whoever adds a capability updates this file in the same change.** Tool details are in the README table; this page is for "what's possible?".
 
-Last updated: 2026-12-01 (headless AnkiWeb backend, Phases 6.1–6.3 with Docker; offline queue for `add_notes`; earlier: remote access over HTTPS for claude.ai connectors; `restyle_note_type`, `deck_options`, images, `full_sync_pending`; Index restyle: subdeck tag, phone fit).
+Last updated: 2026-12-07 (new-deck interview in the server instructions and `create_deck`; headless AnkiWeb backend, Phases 6.1–6.3 with Docker; offline queue for `add_notes`; earlier: remote access over HTTPS for claude.ai connectors; `restyle_note_type`, `deck_options`, images, `full_sync_pending`; Index restyle: subdeck tag, phone fit).
 
 ## Things you can say
 
@@ -20,7 +20,7 @@ Last updated: 2026-12-01 (headless AnkiWeb backend, Phases 6.1–6.3 with Docker
 | "Show me 10 new cards a day in deck X" | Reads or sets new cards/day and reviews/day; warns when other decks share the same options preset | `deck_options` |
 | "Add this picture to the card" | Attaches a local image file to a field of a new or existing note | `add_notes`, `update_notes` (`image`) |
 | "Stop showing me new cards in deck X" / "pause deck X" | Suspends the deck's never-studied cards (`is:new`) or all its cards; undo restores them, gradually if you like | `suspend_cards` |
-| "Make a new deck called …" | Creates an empty deck (and parents), warns about similar names | `create_deck` |
+| "Make a new deck called …" / "make me a deck about X" | Asks first: purpose, scope, size, card content and look, with 2-3 mockups to pick from (from claude.ai too, through the server instructions and `create_deck`'s description). Then creates the note type (or, on the headless backend, restyles an unused one), the deck (and parents, warning about similar names) and its profile | `create_deck`, `create_note_type`, `restyle_note_type`, `set_deck_profile` |
 | "Move these cards to deck Y" | Moves cards by search, keeps history; dry run first | `move_cards` |
 | "Turn these Basic notes into note type Z" | Changes the note type with a field map; **forces a one-way full sync**; backs up first | `convert_notes` |
 | "Back up / share deck X" | Writes an `.apkg` (with or without your review history) | `export_deck` |
@@ -42,7 +42,7 @@ The look of an existing type (CSS and template layout) can be changed without a 
 
 ## Using it from claude.ai (web, desktop app, phone)
 
-`anki-mcp http --public-url https://…` serves the same tools over HTTPS for a claude.ai custom connector, with a passphrase sign-in page. Needs a tunnel (Tailscale Funnel or a named Cloudflare Tunnel) and the Mac awake; Anki is opened automatically if it's closed. Skills don't come along, only the tools. Setup: `docs/remote-access.md`. `anki-mcp remote-setup` sets the passphrase, `anki-mcp remote-revoke` signs every client out.
+`anki-mcp http --public-url https://…` serves the same tools over HTTPS for a claude.ai custom connector, with a passphrase sign-in page. Needs a tunnel (Tailscale Funnel or a named Cloudflare Tunnel) and the Mac awake; Anki is opened automatically if it's closed. Skills don't come along, only the tools, so anything an agent must do there (like the new-deck interview) has to be in the server instructions or a tool description. Setup: `docs/remote-access.md`. `anki-mcp remote-setup` sets the passphrase, `anki-mcp remote-revoke` signs every client out.
 
 ## Not possible yet
 
