@@ -1,0 +1,42 @@
+---
+name: check-cards
+description: Fact-check technical flashcards already in Anki against primary sources, in a fresh context. Use when the user asks to check, verify or fact-check cards, a deck or recently added notes, or agrees to the check that `flashcards` offers after adding technical cards. Invocable as /check-cards <deck, note ids or Anki search>. Reports only; never edits notes.
+context: fork
+agent: general-purpose
+allowed-tools: mcp__anki__list_decks, mcp__anki__search_notes, mcp__anki__get_notes, WebSearch, WebFetch
+---
+
+# Check cards
+
+What to check: `$ARGUMENTS`. This can be note ids, a deck name, or an Anki search such as `deck:Go added:7`.
+
+You did not write these cards, so don't trust them. A card that sounds right is exactly what needs checking.
+
+## 1. Get the cards
+
+- Note ids: call `mcp__anki__get_notes` with them.
+- A deck or a search: call `mcp__anki__search_notes` (a deck name becomes `"deck:<name>"`), then `get_notes` on the ids.
+  If the name doesn't match a deck, call `list_decks` and pick the closest match.
+- At most 50 notes per run, which is `get_notes`' limit. If there are more, check the newest 50 and say how many are left.
+
+## 2. Check each claim
+
+- Only check factual claims about technology: numbers, defaults, limits, complexity, versions, API behaviour,
+  "X does Y". Skip opinions, the user's own decisions and mnemonics.
+- Use primary sources: official docs, specs, RFCs, source code, release notes. A blog post or Q&A answer only counts
+  if a primary source agrees with it.
+- Version-dependent facts: check against the current version, and note it when older versions differ.
+- If you can't find a primary source after a couple of searches, say so (`unsure`). Don't guess.
+
+## 3. Report
+
+Return one table, then one line saying how many cards are ok, wrong and unsure:
+
+| note id | verdict | problem | correction | source |
+|---|---|---|---|---|
+
+- `ok`: leave the other columns empty.
+- `wrong`: give the exact replacement text for the field that is wrong, ready for `update_notes`, and a URL.
+- `unsure`: give the reason, and what source would settle it.
+
+Don't edit anything. The main session shows the report and applies corrections only after the user agrees.

@@ -62,6 +62,7 @@ Done when the user says the look is right. Each change request means a new previ
 3. `mcp__anki__create_deck`, then `mcp__anki__set_deck_profile` with the note type, field descriptions, tags and the
    conventions from steps 1–2, so later card adding follows them.
 4. Existing notes that should move to the new type go through `convert_notes`, only after the user agreed to that
-   plan; it enforces its own backup and trial batch.
+   plan; it enforces its own backup and trial batch. If the deck holds technical facts, then offer to fact-check its
+   notes with the `check-cards` skill.
 
 Done when the note type, deck and profile exist and the user knows which manual sync steps remain.

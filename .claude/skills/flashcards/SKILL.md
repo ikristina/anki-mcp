@@ -29,6 +29,12 @@ Based on Woźniak's "Twenty rules of formulating knowledge":
 - Word it as short as it can be while still unambiguous; tie it to the user's own context or example where one exists.
 - Redundancy is fine: asking the same fact from two directions is useful.
 - Facts that change or are disputed get a source and date (`(Redis 8, 2025)`).
-- Technical claims (numbers, defaults, complexity, "X does Y") must be verified — use the
-  `verified-flashcards` skill's discipline when it is available.
 - Show the user the cards you created and which deck they went to.
+
+## 4. Offer a fact check
+
+If any added card makes a technical claim (a number, a default, a complexity, a version, "X does Y"), end by asking
+whether to fact-check them with the `check-cards` skill, and give their note ids. It runs in a fresh context with web
+sources, because the session that wrote a card tends to confirm its own mistakes. If the user says yes, invoke
+`check-cards` with the note ids. Show its report, and apply its corrections with `update_notes` only after the user agrees.
+Don't offer it for cards that only restate the user's own notes or decisions.

@@ -330,3 +330,9 @@ What building the suite taught (details and numbers in `docs/evals.md`):
 - Disable the Yanki plugin *before* deleting or moving vault files: while it's on, a missing markdown file means its Anki note gets deleted, review history included.
 - Cards that `suspend_cards` suspended on Yanki notes before this change carry no `mcp-suspended` tag (Yanki owned their tags), so its unsuspend won't wake them; unsuspend those in Anki by hand.
 - `Yanki - Cloze` (0 notes) was left in the collection: deleting a note type is a schema change and forces a full sync.
+
+## Fact-checking cards (2026-12-06)
+- **The session that wrote a card is a poor checker of it.** Wrong technical cards were caught by a different model or a new session, never by the session that wrote them. `check-cards` uses `context: fork`, so it starts with only its instructions and the note ids or search. It re-reads the cards from Anki rather than from the drafting session's memory, and it never sees why they were written. This is Anthropic's evaluator-optimizer pattern, where the evaluator's independence is what makes it useful.
+- **A separate, optional skill beats a check inside `flashcards`.** Adding stays cheap and offline. The check can run later, in any session, on any deck. Only one place needs `WebSearch`/`WebFetch`, so the `flashcards` evals (which disallow web tools) stay unaffected.
+- **The check reports and doesn't edit.** A forked skill can't ask the user anything, so the main session shows the report and applies `update_notes` only after the user says yes.
+- The skill pointed at a `verified-flashcards` skill that didn't exist anywhere, so for a while the "must be verified" rule did nothing. Check that cross-skill references resolve.
