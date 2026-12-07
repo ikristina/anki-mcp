@@ -97,8 +97,11 @@ with each other), so new notes are safe. Tools that **edit** existing notes (`up
 notes, `convert_notes`) must sync right before and right after each write. Even then, an edit made on the phone
 offline and synced later, after the server's write, is lost.
 
+**Re-check (2026-12-07):** `pull` with the key saved on 2026-11-30 still synced (`NO_CHANGES`, all 5 `revlog` entries
+there, no `server_message`). The sync key lasts at least 7 days with no re-login.
+
 **Not settled by this spike:**
-- how long the sync key lasts, and whether it survives a password change (re-run `pull` after a week);
+- whether the sync key survives a password change, and how long it lasts beyond a week;
 - whether AnkiWeb keeps tolerating a headless client over weeks;
 - the real phone apps (a second desktop profile stood in for them).
 
