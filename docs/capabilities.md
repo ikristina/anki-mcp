@@ -2,7 +2,7 @@
 
 A plain-language map of what this server lets an agent do with your Anki collection, what it can't do yet, and what the design vocabulary means. **Whoever adds a capability updates this file in the same change.** Tool details are in the README table; this page is for "what's possible?".
 
-Last updated: 2026-12-07 (new-deck interview in the server instructions and `create_deck`; headless AnkiWeb backend, Phases 6.1–6.3 with Docker; offline queue for `add_notes`; earlier: remote access over HTTPS for claude.ai connectors; `restyle_note_type`, `deck_options`, images, `full_sync_pending`; Index restyle: subdeck tag, phone fit).
+Last updated: 2026-12-07 (images from https URLs; new-deck interview in the server instructions and `create_deck`; headless AnkiWeb backend, Phases 6.1–6.3 with Docker; offline queue for `add_notes`; earlier: remote access over HTTPS for claude.ai connectors; `restyle_note_type`, `deck_options`, images, `full_sync_pending`; Index restyle: subdeck tag, phone fit).
 
 ## Things you can say
 
@@ -18,7 +18,7 @@ Last updated: 2026-12-07 (new-deck interview in the server instructions and `cre
 | "Make a new note type: these fields, these card types, this look" | Creates it from a design (see `examples/note_types/`); bundles fonts the CSS uses (`font_files`, stored as `_name` media, synced to the phone); needs a full sync afterwards. The `new-deck` skill asks about topic, content and look and previews at phone width first | `create_note_type` |
 | "Make deck X's cards dark / bigger / move the audio button" | Patches the note type's CSS or card HTML; shows a diff and which decks share the look; backs up the old one. Normal sync | `list_note_types(full=True)`, `restyle_note_type` |
 | "Show me 10 new cards a day in deck X" | Reads or sets new cards/day and reviews/day; warns when other decks share the same options preset | `deck_options` |
-| "Add this picture to the card" | Attaches a local image file to a field of a new or existing note | `add_notes`, `update_notes` (`image`) |
+| "Add this picture to the card" / "add a picture of X" | Attaches an image to a field of a new or existing note, from a file on the server or an https URL. URLs are downloaded into Anki's media, so the picture shows offline on every device; only public https hosts are fetched (no private or local addresses, redirects included), 10 MB max, PNG/JPEG/GIF/WebP checked from the bytes | `add_notes`, `update_notes` (`image`) |
 | "Stop showing me new cards in deck X" / "pause deck X" | Suspends the deck's never-studied cards (`is:new`) or all its cards; undo restores them, gradually if you like | `suspend_cards` |
 | "Make a new deck called …" / "make me a deck about X" | Asks first: purpose, scope, size, card content and look, with 2-3 mockups to pick from (from claude.ai too, through the server instructions and `create_deck`'s description). Then creates the note type (or, on the headless backend, restyles an unused one), the deck (and parents, warning about similar names) and its profile | `create_deck`, `create_note_type`, `restyle_note_type`, `set_deck_profile` |
 | "Move these cards to deck Y" | Moves cards by search, keeps history; dry run first | `move_cards` |
@@ -48,7 +48,7 @@ The look of an existing type (CSS and template layout) can be changed without a 
 
 - **Changing a note type's structure** (add, remove or rename a field or card). That's a schema change with a full sync; only the look (`restyle_note_type`) and new types (`create_note_type`) are wrapped. `create_deck` only makes the empty container; what its cards contain comes from the note type.
 - **Other deck options**: learning steps, FSRS, per-deck "This deck"/"Today only" limits. Only the preset's new/review limits are wrapped (`deck_options`).
-- **Images from a URL, and image occlusion**: images come from a local file only.
+- **Image occlusion**, and finding images: the agent has to supply the image file's URL (or a file); the server doesn't search for pictures.
 - **Renaming or deleting decks**, merging decks.
 - **Full syncs**: deliberately refused; you do those by hand in Anki.
 - **Working when the Mac is off or asleep**: everything goes through the Anki desktop app (AnkiConnect). If Anki is merely closed, the server opens it in the background and retries (macOS; `ANKI_MCP_AUTOLAUNCH=0` turns that off). It can't get past Anki's profile picker or an update dialog; new notes then wait in the offline queue, but other tools fail. The queue lives on the Mac too, so it doesn't help while the Mac is asleep. Desktop-free use: the headless backend (`ANKI_BACKEND=ankiweb`, above) covers every tool except creating or converting note types and exporting decks; on a Linux server in Docker: [hosting.md](hosting.md) (no `macos:` voices there).

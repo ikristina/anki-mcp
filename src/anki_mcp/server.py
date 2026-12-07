@@ -11,12 +11,17 @@ import copy
 import difflib
 import hashlib
 import html
+import ipaddress
 import json
 import os
 import re
 import shutil
+import socket
 import sqlite3
 import tempfile
+import urllib.error
+import urllib.parse
+import urllib.request
 import zipfile
 from collections import Counter
 from datetime import datetime
@@ -451,7 +456,7 @@ class NoteInput(_AgentInput):
     tags: list[str] = Field(default_factory=list, description="Tags without spaces, e.g. ['leetcode', 'heap']. Omit them "
                             "to use the deck profile's tags; given tags replace the profile's.")
     audio: "AudioSpec | None" = Field(default=None, description="Generate pronunciation audio (free Google Translate voice).")
-    image: "ImageSpec | None" = Field(default=None, description="Attach a local image file to a field, e.g. {'field': 'Image', 'path': '/Users/me/Downloads/cat.jpg'}.")
+    image: "ImageSpec | None" = Field(default=None, description="Attach a picture to a field, from a file or an https URL, e.g. {'field': 'Image', 'url': 'https://upload.wikimedia.org/.../cat.jpg'}.")
 
 
 class AudioSpec(_AgentInput):
@@ -470,21 +475,90 @@ class AudioSpec(_AgentInput):
 
 class ImageSpec(_AgentInput):
     field: str = Field(description="Field that receives the <img> tag, e.g. 'Image'.")
-    path: str = Field(description="Absolute path of a local image file (.png .jpg .jpeg .gif .webp, at most 10 MB). "
-                      "For a web image, download it to a file first.")
+    path: str | None = Field(default=None, description="Absolute path of an image file on the machine running this server "
+                             "(.png .jpg .jpeg .gif .webp, at most 10 MB). Give either path or url.")
+    url: str | None = Field(default=None, description="https URL of a web image (PNG, JPEG, GIF or WebP, at most 10 MB). The "
+                            "server downloads it and stores it in Anki's media, so it shows offline on every device. Use the "
+                            "image file's own URL (e.g. upload.wikimedia.org/...), not the page around it, and only images "
+                            "the user may reuse (public domain or openly licensed).")
+
+    @model_validator(mode="after")
+    def _one_source(self):
+        if (self.path is None) == (self.url is None):
+            raise ValueError("Give exactly one of 'path' (a file on the server) or 'url' (an https image URL).")
+        return self
 
 
 IMAGE_TYPES = {".png", ".jpg", ".jpeg", ".gif", ".webp"}
 MAX_IMAGE_BYTES = 10_000_000
+IMAGE_TIMEOUT = 20
+_IMAGE_MAGIC = ((b"\x89PNG\r\n\x1a\n", ".png"), (b"\xff\xd8\xff", ".jpg"), (b"GIF87a", ".gif"), (b"GIF89a", ".gif"))
+
+
+def _image_suffix(data: bytes) -> str | None:
+    """The file type from the bytes themselves; a server's Content-Type header can lie (HTML error pages, octet-stream)."""
+    for magic, suffix in _IMAGE_MAGIC:
+        if data.startswith(magic):
+            return suffix
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return ".webp"
+    return None
+
+
+def _check_public_https(url: str) -> None:
+    """Refuse anything but https to a public address: the server must not become a way to reach the user's own network."""
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme != "https" or not parsed.hostname:
+        raise AnkiError(f"Image URL {url!r} must start with https:// and name a host.")
+    try:
+        infos = socket.getaddrinfo(parsed.hostname, parsed.port or 443, proto=socket.IPPROTO_TCP)
+    except OSError as e:
+        raise AnkiError(f"Can't resolve the host of image URL {url!r} ({e}). Check the URL.") from e
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0])
+        if not ip.is_global:
+            raise AnkiError(f"Image URL {url!r} points to a private or local address ({ip}); only public https images are fetched.")
+
+
+class _CheckedRedirects(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        _check_public_https(newurl)  # every hop, not just the first URL
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _open_url(url: str) -> bytes:
+    """GET an image, at most MAX_IMAGE_BYTES (one byte more means too big). Tests replace this."""
+    opener = urllib.request.build_opener(_CheckedRedirects)
+    req = urllib.request.Request(url, headers={"User-Agent": "anki-mcp (+https://github.com/ikristina/anki-mcp)",
+                                               "Accept": "image/*"})
+    try:
+        with opener.open(req, timeout=IMAGE_TIMEOUT) as resp:
+            return resp.read(MAX_IMAGE_BYTES + 1)
+    except urllib.error.HTTPError as e:
+        raise AnkiError(f"Image URL {url!r} answered HTTP {e.code}. Check the URL, or use another copy of the image.") from e
+    except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+        raise AnkiError(f"Couldn't download image {url!r}: {getattr(e, 'reason', e)}. Check the URL and that the server has internet.") from e
+
+
+def _fetch_image(url: str) -> tuple[str, bytes]:
+    _check_public_https(url)
+    data = _open_url(url)
+    if len(data) > MAX_IMAGE_BYTES:
+        raise AnkiError(f"Image {url!r} is over 10 MB. Use a smaller version (e.g. a thumbnail URL).")
+    if not (suffix := _image_suffix(data)):
+        raise AnkiError(f"{url!r} didn't return a PNG, JPEG, GIF or WebP image (maybe a web page). Use the image file's own URL.")
+    return f"anki-mcp-{hashlib.sha256(data).hexdigest()[:12]}{suffix}", data
 
 
 def _read_image(spec: ImageSpec) -> tuple[str, bytes]:
-    """Validate a local image and name it by its content, so adding the same picture twice stores one file."""
+    """Validate an image (local file or https URL) and name it by its content, so adding the same picture twice stores one file."""
+    if spec.url is not None:
+        return _fetch_image(spec.url.strip())
     p = Path(spec.path).expanduser()
     if not p.is_absolute() or p.suffix.lower() not in IMAGE_TYPES:
         raise AnkiError(f"Image {spec.path!r} must be an absolute path to a {'/'.join(sorted(IMAGE_TYPES))} file.")
     if not p.is_file():
-        raise AnkiError(f"Image {spec.path!r} does not exist. Check the path (download web images to a file first).")
+        raise AnkiError(f"Image {spec.path!r} does not exist on the server. Check the path, or give a web image as url instead.")
     if (size := p.stat().st_size) > MAX_IMAGE_BYTES:
         raise AnkiError(f"Image {spec.path!r} is {size // 1_000_000} MB; the limit is 10 MB. Resize it first.")
     data = p.read_bytes()
@@ -710,7 +784,7 @@ def add_notes(
     Each note is validated first (deck exists, note type exists, field names match, not a duplicate
     of an existing first field in the same deck). Invalid notes are reported and skipped;
     valid ones are still added. Prefer one batched call over many single-note calls.
-    Set `audio` on a note to generate pronunciation (needs internet; skipped in dry_run), `image` to attach a local picture.
+    Set `audio` on a note to generate pronunciation (needs internet; skipped in dry_run), `image` to attach a picture from a file or an https URL (downloaded into Anki's media).
     Unknown keys in a note or its audio (e.g. 'text_field', 'notetype') are rejected, not ignored.
     An omitted note_type comes from the deck profile (else 'Basic'); one that differs from the profile's gets a warning.
     Omitted tags come from the deck profile too.
@@ -881,7 +955,7 @@ class NoteUpdate(BaseModel):
         "listed change; to edit part of a field, copy its raw value and change just that part.",
     )
     add_tags: list[str] = Field(default_factory=list, description="Tags to add (existing tags are kept).")
-    image: ImageSpec | None = Field(default=None, description="Append a local image to a field, e.g. {'field': 'Image', 'path': '/Users/me/cat.jpg'}. Skipped if the field already shows that exact picture.")
+    image: ImageSpec | None = Field(default=None, description="Append a picture to a field, from a file or an https URL, e.g. {'field': 'Image', 'url': 'https://upload.wikimedia.org/.../cat.jpg'}. Skipped if the field already shows that exact picture.")
 
 
 @mcp.tool(annotations=ToolAnnotations(destructive_hint=True, idempotent_hint=True, open_world_hint=False))
@@ -896,7 +970,7 @@ def update_notes(
     (audio is only added, via add_audio). Changed notes get the tag 'mcp-edited'. Review history is untouched.
     Dry run by default: show the user the old -> new diff, then call again with dry_run=False. In `changes`, values
     over 300 characters are cut to the changed part with a little context; '…' marks a cut.
-    `image` appends a local picture to a field (stored in Anki's media folder on the real run).
+    `image` appends a picture (file or https URL) to a field (stored in Anki's media folder on the real run).
     """
     found = {n["noteId"]: n for n in invoke("notesInfo", notes=[u.note_id for u in updates]) if n.get("noteId")}
     results, apply = [], []

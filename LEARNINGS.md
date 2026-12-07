@@ -343,4 +343,8 @@ What building the suite taught (details and numbers in `docs/evals.md`):
 ## Workflows that must work over claude.ai belong in tool descriptions (2026-12-07)
 
 The `new-deck` skill asked good questions, but only in Claude Code. From the claude.ai connector, a "make me a deck about the Morgan Library" request went list_decks → create_deck → add_notes with no questions, because only tool descriptions and server instructions reach the model there. A workflow the user expects everywhere has to be written into `create_deck`'s description (and pointed to from the instructions); the skill can stay as the richer Claude Code version. Same session: `create_note_type`'s dry run passed on the headless backend and only the real run would have failed, so dry runs now check the backend too.
+## Images from URLs (2026-12-07)
+- **A server that fetches URLs for a model is an SSRF risk.** On the home server, `anki-mcp http` sits inside the user's network, and the URL comes from model input (which can come from a web page the model read). So `_check_public_https` resolves the host and refuses any address that isn't `is_global`, and `_CheckedRedirects` repeats the check on every redirect hop. DNS rebinding between the check and the connect is still possible in theory; acceptable for a single-user server, worth revisiting if it ever serves more people.
+- **Sniff the bytes, not the header.** Wikimedia and museum sites answer some URLs with an HTML page (consent walls, error pages) under status 200; the magic-number check turns that into a clear "use the image file's own URL" error instead of a broken `<img>` in Anki.
+- Wikimedia asks for a descriptive User-Agent; urllib's default gets throttled.
 
