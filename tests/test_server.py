@@ -1,4 +1,7 @@
+import socket
+
 import pytest
+from pydantic import ValidationError
 
 from anki_mcp import server
 from anki_mcp.client import AnkiError
@@ -843,6 +846,60 @@ def test_update_notes_appends_an_image_once(anki, tmp_path):
     update_notes([upd], dry_run=False)
     assert "<img src=" in anki.notes[nid]["fields"]["Back"] and len(anki.media) == 1
     assert update_notes([upd])["results"][0]["status"] == "unchanged"
+
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 20
+
+
+@pytest.fixture
+def web(monkeypatch):
+    """A fake internet: public DNS for every host except the ones named private, and canned bodies per URL."""
+    bodies = {}
+    def getaddrinfo(host, port, *a, **k):
+        ip = {"intranet.example": "192.168.1.5", "localhost": "127.0.0.1"}.get(host, "93.184.216.34")
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (ip, port))]
+    monkeypatch.setattr(server.socket, "getaddrinfo", getaddrinfo)
+    monkeypatch.setattr(server, "_open_url", lambda url: bodies[url])
+    return bodies
+
+
+def test_add_notes_downloads_an_image_url_into_media(anki, web):
+    web["https://upload.wikimedia.org/a/cat.png"] = PNG
+    note = NoteInput(deck="Default", fields={"Front": "gato", "Back": "cat"}, image=ImageSpec(field="Back", url="https://upload.wikimedia.org/a/cat.png"))
+    nid = add_notes([note])["results"][0]["note_id"]
+    name = anki.notes[nid]["fields"]["Back"].split('src="')[1].split('"')[0]
+    assert name.startswith("anki-mcp-") and name.endswith(".png") and name in anki.media
+
+
+@pytest.mark.parametrize("url, body, msg", [
+    ("http://example.com/x.png", PNG, "must start with https://"),
+    ("https://intranet.example/x.png", PNG, "private or local address"),
+    ("https://localhost/x.png", PNG, "private or local address"),
+    ("https://example.com/page.html", b"<!doctype html><html>", "didn't return a PNG"),
+    ("https://example.com/huge.jpg", b"\xff\xd8\xff" + b"0" * server.MAX_IMAGE_BYTES, "over 10 MB"),
+])
+def test_image_urls_are_checked(anki, web, url, body, msg):
+    web[url] = body
+    note = NoteInput(deck="Default", fields={"Front": "q", "Back": "a"}, image=ImageSpec(field="Back", url=url))
+    assert msg in add_notes([note], dry_run=True)["results"][0]["error"]
+
+
+def test_image_needs_exactly_one_source():
+    with pytest.raises(ValidationError, match="exactly one"):
+        ImageSpec(field="Back")
+    with pytest.raises(ValidationError, match="exactly one"):
+        ImageSpec(field="Back", path="/tmp/a.png", url="https://example.com/a.png")
+
+
+def test_redirects_to_private_addresses_are_refused(web):
+    with pytest.raises(AnkiError, match="private or local"):
+        server._CheckedRedirects().redirect_request(None, None, 302, "Found", {}, "https://intranet.example/x.png")
+
+
+def test_image_type_comes_from_the_bytes():
+    assert server._image_suffix(b"RIFF\x00\x00\x00\x00WEBPVP8 ") == ".webp"
+    assert server._image_suffix(b"GIF89a...") == ".gif"
+    assert server._image_suffix(b"<html>") is None
 
 
 # --- offline queue -----------------------------------------------------------------------------------------------
