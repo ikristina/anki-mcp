@@ -1,6 +1,6 @@
 ---
 name: language-cards
-description: Add foreign-language words or phrases to Anki language decks with pronunciation audio, per the deck profile. Also tidies cards typed on the phone. /language-cards <words>
+description: Add foreign-language words or phrases to Anki language decks with pronunciation audio, per the deck profile. Also tidies cards typed on the phone.
 model: haiku
 effort: low
 allowed-tools: mcp__anki__get_deck_profile, mcp__anki__set_deck_profile, mcp__anki__list_decks, mcp__anki__describe_deck, mcp__anki__list_note_types, mcp__anki__search_notes, mcp__anki__get_notes, mcp__anki__add_notes, mcp__anki__add_audio, mcp__anki__update_notes, mcp__anki__sync

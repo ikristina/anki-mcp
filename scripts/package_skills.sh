@@ -14,6 +14,7 @@ for dir in .claude/skills/*/; do
   sed -i.bak '/^allowed-tools:/d' "$tmp/$name/SKILL.md" && rm "$tmp/$name/SKILL.md.bak"
   desc=$(sed -n 's/^description: //p' "$tmp/$name/SKILL.md")
   if [ "${#desc}" -gt 200 ]; then echo "$name: description is ${#desc} chars, claude.ai allows 200" >&2; exit 1; fi
+  case "$desc" in *[\<\>]*) echo "$name: description has angle brackets, which claude.ai refuses" >&2; exit 1;; esac
   (cd "$tmp" && zip -qr "$OLDPWD/$out/$name.skill" "$name")
   echo "$out/$name.skill"
 done
