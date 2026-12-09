@@ -37,6 +37,7 @@ Not sure what to ask for? [docs/capabilities.md](docs/capabilities.md) lists wha
 Skills in `.claude/skills/`:
 - `flashcards` adds cards on any topic straight to Anki, following a short set of card-writing rules.
 - `diagrams` (`/diagrams <deck>`) finds technical cards that would be clearer with a diagram and draws hand-drawn SVG ones into the answer field, after a phone-width preview.
+- `pictures` (`/pictures <deck>`) adds real pictures from the web (maps, flags, places, artworks, documents) to non-technical cards, mostly from Wikimedia Commons through `image.url`. `new-deck` runs it (or `diagrams`, for technical cards) on every new deck without asking.
 - `language-cards` (`/language-cards <words>`) adds vocabulary with pronunciation audio to any language deck, following that deck's profile. If a deck has no profile yet, it works one out with `describe_deck` and asks you to confirm it. It also tidies cards you typed on your phone: fixes the text, adds audio and formats alternative answers.
 
 ## Installation
@@ -80,7 +81,7 @@ uv run python scripts/smoke.py              # read-only check over stdio; Anki m
 claude mcp add anki --scope user -- uv --directory /absolute/path/to/anki-mcp run anki-mcp
 ```
 
-Then start a new Claude Code session and run `/mcp`: `anki` should show as connected. `--scope user` makes the tools available in every project. The skills only load when Claude Code runs inside this folder, unless you copy `.claude/skills/*` to `~/.claude/skills/`.
+Then start a new Claude Code session and run `/mcp`: `anki` should show as connected. `--scope user` makes the tools available in every project. The skills only load when Claude Code runs inside this folder, unless you copy `.claude/skills/*` to `~/.claude/skills/`. To use them in claude.ai chats (and every Claude Code session on your account), run `scripts/package_skills.sh` and upload the files in `dist/skills/` under **Customize > Skills**. Re-upload after changing a skill; with both copies loaded in this folder, the repo's copy is the one being edited.
 
 ### Other agents (Claude Desktop, Cursor, VS Code, Codex, Gemini CLI, …)
 

@@ -5,6 +5,12 @@ Notable changes to anki-mcp, newest first. The format follows [Keep a Changelog]
 ## Unreleased
 
 ### Added
+- **`pictures` skill** (`/pictures <deck, ids or search>`): triages non-technical cards whose answer is a map, flag, place, artwork, artefact or document, finds the image on Wikimedia Commons through its API (`thumburl`, a PNG render even for SVG files) and attaches it with `image.url`. No photos of real people. In claude.ai, where the sandbox can't reach Commons, it reads the API through a browser tool. First used on the Indigenous Peoples of Canada deck: five maps and the Métis flag.
+- **Pictures on every new deck, without asking.** `new-deck` runs `pictures` (or `diagrams`, for technical cards) on the cards it adds, and so do the server instructions and `create_deck`'s description (step 6), which are what reaches claude.ai.
+- `scripts/package_skills.sh`: zips each skill into `dist/skills/<name>.skill` for upload under claude.ai's Customize > Skills, dropping `allowed-tools` (its `mcp__anki__*` names don't match claude.ai's connector name) and refusing descriptions over 200 characters.
+
+### Changed
+- Every skill description is now 200 characters or less, claude.ai's limit for uploaded skills.
 - **`diagrams` skill** (`/diagrams <deck, ids or search>`): lists the cards whose answer is a structure, flow or shape, draws Excalidraw-style inline SVG for the ones you pick (recipe in its `svg.md`), previews them at 375px in light and night mode, then appends them to the answer field with `update_notes`. The SVG uses `currentColor` and the deck's font, so it follows night mode; it needs no new field, no schema change and no media upload, so it works on `anki-remote` too. Web pictures go through `image.url`. `flashcards` draws one when writing such cards, and `new-deck` asks about diagrams for technical decks. First used on the Observability deck: 16 diagrams, plus Virgil's `@font-face` in `Ex-Yanki - Basic`'s CSS.
 
 ### Fixed

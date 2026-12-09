@@ -1,6 +1,6 @@
 ---
 name: language-cards
-description: Add new foreign-language words or expressions to the user's Anki language decks, with pronunciation audio. Use when the user wants to add, save or learn vocabulary, a phrase or an expression in Spanish, French, Latin, Norwegian or another language, or pastes a list of words to turn into cards. Also tidies notes the user typed on their phone (fix text, add audio). Invocable as /language-cards <words...>.
+description: Add foreign-language words or phrases to Anki language decks with pronunciation audio, per the deck profile. Also tidies cards typed on the phone.
 model: haiku
 effort: low
 allowed-tools: mcp__anki__get_deck_profile, mcp__anki__set_deck_profile, mcp__anki__list_decks, mcp__anki__describe_deck, mcp__anki__list_note_types, mcp__anki__search_notes, mcp__anki__get_notes, mcp__anki__add_notes, mcp__anki__add_audio, mcp__anki__update_notes, mcp__anki__sync

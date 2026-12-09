@@ -651,6 +651,13 @@ def test_new_decks_start_with_an_interview():
     assert "before create_deck" in server.mcp.instructions
 
 
+def test_new_decks_get_pictures_without_asking():
+    # Same reason: the pictures rule has to reach claude.ai, where the pictures skill doesn't load.
+    assert "image.url" in server.mcp.instructions
+    doc = server.create_deck.__doc__
+    assert "Pictures" in doc and "thumburl" in doc and "don't ask" in doc
+
+
 def test_create_note_type_checks_placeholders_and_names(anki):
     bad = server.CardTemplate(name="Card 1", front="{{Wrod}}", back="{{Meaning}}")
     with pytest.raises(AnkiError, match="front uses none of the fields"):

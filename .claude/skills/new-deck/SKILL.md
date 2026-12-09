@@ -1,6 +1,6 @@
 ---
 name: new-deck
-description: Design and create a new Anki deck or restyle an existing one. Use when the user wants a new deck, a new note type, or new card designs, or asks what a deck's cards should contain or look like. Asks about the topic, the card content and the look (mood, style) with options, previews the cards at phone width, then creates the note type, deck and profile.
+description: Design and create a new Anki deck or restyle one: interview on topic, content and look, phone-width preview, then note type, deck and profile, plus pictures or diagrams.
 allowed-tools: mcp__anki__list_decks, mcp__anki__describe_deck, mcp__anki__list_note_types, mcp__anki__get_notes, mcp__anki__search_notes, mcp__anki__get_deck_profile, mcp__anki__set_deck_profile, mcp__anki__create_deck
 ---
 
@@ -36,8 +36,10 @@ Done when you can say in one sentence what a card asks and what its answer conta
 
 Propose fields and card types from that sentence, using the vocabulary in `docs/capabilities.md` ("Designing a deck").
 Ask only where there's a real choice: one direction or both, typing, an image field, a short "why / context" line on
-the back. Technical decks: ask whether cards whose answer is a structure or flow get diagrams (the `diagrams` skill;
-inline in the answer field, so no extra field is needed), and put that rule in the profile in step 5. Plain front/back is a fine answer; then the new note type just has `Front` and `Back`.
+the back. Pictures and diagrams are on by default (the user wants them on every deck where they fit), so don't ask: technical
+cards whose answer is a structure or flow get a drawn diagram (the `diagrams` skill, inline in the answer field), and
+other decks get real pictures such as maps, flags, places and artworks (the `pictures` skill, via `image.url`). Put
+that rule in the profile in step 5. Plain front/back is a fine answer; then the new note type just has `Front` and `Back`.
 
 Done when fields and card templates are fixed.
 
@@ -68,4 +70,8 @@ Done when the user says the look is right. Each change request means a new previ
    plan; it enforces its own backup and trial batch. If the deck holds technical facts, then offer to fact-check its
    notes with the `check-cards` skill, and to look for cards that would benefit from a diagram with the `diagrams` skill.
 
-Done when the note type, deck and profile exist and the user knows which manual sync steps remain.
+5. Add the cards, then run the `pictures` triage (non-technical cards) and the `diagrams` triage (technical cards)
+   on them, and attach what fits in the same `add_notes` call or right after with `update_notes`.
+
+Done when the note type, deck, profile and cards (with their pictures or diagrams) exist and the user knows which
+manual sync steps remain.

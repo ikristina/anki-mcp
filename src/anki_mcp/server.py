@@ -46,7 +46,9 @@ mcp = MCPServer(
     "call, and use dry_run=True first if unsure about deck or field names. A request for a new deck is a design job, "
     "not a one-step create: before create_deck, ask the user what the deck is for, what it covers, how big it should be, "
     "what each card shows and how it should look (with options, skipping what they already said), show mockups of the "
-    "look, and add cards only after they pick. create_deck's description has the steps.",
+    "look, and add cards only after they pick. Then attach fitting pictures without asking: maps, flags, places, "
+    "artworks or documents through image.url (Wikimedia Commons thumbnails work well), or a drawn diagram for technical "
+    "cards. create_deck's description has the steps.",
     middleware=[telemetry.ToolMetrics()],
 )
 READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=False)
@@ -1646,6 +1648,10 @@ def create_deck(
     Then create the note type (create_note_type, or restyle_note_type on an unused type with the same fields when
     create_note_type isn't available), the deck, and a profile with the answers (set_deck_profile), and add the cards.
     Language decks follow the language conventions instead (direction, audio, typing, examples): ask about the look only.
+    6. Pictures: the user wants them on every new deck where they fit, so don't ask. A map, flag, place, artwork,
+       artefact or document goes in through add_notes' or update_notes' `image` with a `url` to the image file itself
+       (e.g. a Wikimedia Commons `thumburl` from its API, query string dropped). Technical cards whose answer is a
+       structure or flow get a drawn inline SVG diagram in the answer field instead. No photos of real people.
     """
     name = deck.strip()
     parts = name.split("::")
