@@ -1,6 +1,6 @@
 ---
 name: check-cards
-description: Fact-check technical flashcards already in Anki against primary sources, in a fresh context. Use when the user asks to check, verify or fact-check cards, a deck or recently added notes, or agrees to the check that `flashcards` offers after adding technical cards. Invocable as /check-cards <deck, note ids or Anki search>. Reports only; never edits notes.
+description: Fact-check technical Anki cards against primary sources in a fresh context. Use when asked to check or verify cards or a deck, or after flashcards offers it. Reports only.
 context: fork
 agent: general-purpose
 allowed-tools: mcp__anki__list_decks, mcp__anki__search_notes, mcp__anki__get_notes, mcp__anki__get_deck_profile, Grep, Read, WebSearch, WebFetch

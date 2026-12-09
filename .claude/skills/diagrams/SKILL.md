@@ -1,10 +1,12 @@
 ---
 name: diagrams
-description: Add diagrams to technical flashcards: hand-drawn (Excalidraw-style) inline SVG, or a picture from the web. Use when the user asks for diagrams or pictures on cards, asks which cards in a deck would benefit from one, or when `flashcards` or `new-deck` is writing technical cards whose answer is a structure, flow or shape. Invocable as /diagrams <deck, note ids or Anki search>.
+description: Add hand-drawn inline SVG diagrams to technical Anki cards whose answer is a structure, flow or shape. Use when asked for diagrams on cards or when writing such cards.
 allowed-tools: mcp__anki__list_decks, mcp__anki__search_notes, mcp__anki__get_notes, mcp__anki__get_deck_profile, mcp__anki__update_notes, mcp__anki__add_notes, Read, Write, AskUserQuestion
 ---
 
 # Diagrams on cards
+
+Non-technical decks (history, geography, art) get real pictures from the `pictures` skill instead.
 
 What to look at: `$ARGUMENTS` (note ids, a deck name, or an Anki search such as `deck:Go added:7`). Called from
 `flashcards` or `new-deck`, the cards are the ones being written, not yet in Anki: skip step 1 and triage those.
@@ -47,7 +49,7 @@ Done when the user has picked the notes.
 ## 3. Draw
 
 - **drawn**: write the SVG by the recipe in [svg.md](svg.md).
-- **web**: find the image with `WebSearch`/`WebFetch` and take the image file's own https URL (e.g.
+- **web**: follow the `pictures` skill's step 3 (Wikimedia Commons API, `thumburl`). Otherwise find the image with `WebSearch`/`WebFetch` and take the image file's own https URL (e.g.
   `upload.wikimedia.org/...`), not the page around it. To check that it shows what the card needs, download it with
   `curl -L -o` into its own new folder in the scratchpad and `Read` it. Attach it with `update_notes`' `image`
   (`{"field": ..., "url": ...}`); the server downloads it into Anki's media, on both servers.

@@ -18,7 +18,7 @@ import run as runner  # noqa: E402
 
 def _stream(*calls, text="Done.", init_servers=("anki",)):
     """Canned stream-json: an init event, then one tool_use + tool_result per (name, input, result) and a final text."""
-    yield json.dumps({"type": "system", "subtype": "init", "plugins": [], "skills": ["flashcards", "language-cards", "new-deck", "check-cards", "diagrams"],
+    yield json.dumps({"type": "system", "subtype": "init", "plugins": [], "skills": ["flashcards", "language-cards", "new-deck", "check-cards", "diagrams", "pictures"],
                       "mcp_servers": [{"name": s, "status": "connected"} for s in init_servers]})
     for i, (name, inp, result) in enumerate(calls):
         yield json.dumps({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": f"t{i}", "name": name, "input": inp}]}})
